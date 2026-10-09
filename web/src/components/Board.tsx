@@ -35,6 +35,7 @@ import {
   useBuckets,
   useBucketTasks,
   useKanbanView,
+  useLabels,
   useMe,
   usePlaceTask,
   useProjectTasks,
@@ -230,6 +231,7 @@ export function Board({ pid, onTitle }: { pid: number; onTitle: (t: string) => v
   const { toast, labelFilter, setLabelFilter } = useApp();
   const { data: projects = [] } = useProjects();
   const { data: me } = useMe();
+  const { data: allLabels = [] } = useLabels();
   const project = projects.find((p) => p.id === pid);
   const kanban = useKanbanView(pid);
   const vid = kanban.data?.id;
@@ -337,6 +339,16 @@ export function Board({ pid, onTitle }: { pid: number; onTitle: (t: string) => v
     return [...m.entries()];
   }, [placedQ.data]);
 
+  // Keep the active tag selectable even when no card on this board carries it.
+  const labelOptions = useMemo(() => {
+    const m = new Map<number, string>(boardLabels);
+    if (filters.labelId && !m.has(filters.labelId)) {
+      const l = allLabels.find((x) => x.id === filters.labelId);
+      if (l) m.set(l.id, l.title);
+    }
+    return [...m.entries()];
+  }, [boardLabels, filters.labelId, allLabels]);
+
   const boardData = useMemo(() => {
     const match = (t: Task) => {
       if (filters.golden && !t.is_favorite) return false;
@@ -437,7 +449,7 @@ export function Board({ pid, onTitle }: { pid: number; onTitle: (t: string) => v
         <Button size="sm" variant={filters.mine ? "default" : "secondary"} onClick={() => setFilters({ ...filters, mine: !filters.mine })}>
           <User /> Mine
         </Button>
-        {boardLabels.length > 0 && (
+        {labelOptions.length > 0 && (
           <select
             aria-label="Filter by tag"
             className="h-8 rounded-md border border-ctp-surface1 bg-ctp-mantle px-2 text-sm"
@@ -449,7 +461,7 @@ export function Board({ pid, onTitle }: { pid: number; onTitle: (t: string) => v
             }}
           >
             <option value="">All tags</option>
-            {boardLabels.map(([id, title]) => (
+            {labelOptions.map(([id, title]) => (
               <option key={id} value={id}>{title}</option>
             ))}
           </select>
