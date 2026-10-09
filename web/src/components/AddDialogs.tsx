@@ -34,7 +34,7 @@ export function AddBoardDialog({ open, onOpenChange, onDone }: { open: boolean; 
         toast("Board added");
         onDone(p.id);
       } catch (err) {
-        toast(err instanceof Error ? err.message : "Failed");
+        toast(err instanceof Error ? err.message : "Failed", "error");
       }
     },
   });
@@ -100,7 +100,7 @@ export function AddCardDialog({ open, onOpenChange, projectId, bucketId, onDone 
         toast("Card added");
         onDone(pid);
       } catch (err) {
-        toast(err instanceof Error ? err.message : "Failed");
+        toast(err instanceof Error ? err.message : "Failed", "error");
       }
     },
   });

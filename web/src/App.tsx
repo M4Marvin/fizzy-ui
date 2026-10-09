@@ -58,7 +58,7 @@ function Assigned() {
 }
 
 function Inner() {
-  const { openCard, cardId, toastMsg } = useApp();
+  const { openCard, cardId, toasts, dismissToast } = useApp();
   const meQuery = useMe();
   const [route, setRoute] = useState<Route>(parseHash);
   const [title, setTitle] = useState("Home");
@@ -124,9 +124,29 @@ function Inner() {
       {route.name === "added" && <AddedView />}
       {route.name === "golden" && <GoldenView />}
       <CardDialog />
-      {toastMsg && (
-        <div className="fixed bottom-16 left-1/2 z-[100] -translate-x-1/2 rounded-lg bg-ctp-crust px-4 py-2 text-ctp-text shadow-xl">
-          {toastMsg}
+      {toasts.length > 0 && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-toast-root
+          className="pointer-events-none fixed inset-x-0 bottom-20 z-[100] flex flex-col items-center gap-2 px-4"
+        >
+          {toasts.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => dismissToast(t.id)}
+              className={`pointer-events-auto max-w-full cursor-pointer rounded-lg px-4 py-2 text-left text-sm shadow-xl ${
+                t.leaving ? "animate-toast-out" : "animate-toast-in"
+              } ${
+                t.kind === "error"
+                  ? "border border-ctp-red/60 bg-ctp-red/20 text-ctp-red"
+                  : "bg-ctp-crust text-ctp-text"
+              }`}
+            >
+              {t.msg}
+            </button>
+          ))}
         </div>
       )}
     </Shell>

@@ -382,7 +382,7 @@ export function Board({ pid, onTitle }: { pid: number; onTitle: (t: string) => v
       if (task?.done) return;
       updateTask.mutate(
         { tid, patch: { done: true } },
-        { onSuccess: () => toast("Done"), onError: (err) => toast(err instanceof Error ? err.message : "Failed") }
+        { onSuccess: () => toast("Done"), onError: (err) => toast(err instanceof Error ? err.message : "Failed", "error") }
       );
       return;
     }
@@ -394,7 +394,7 @@ export function Board({ pid, onTitle }: { pid: number; onTitle: (t: string) => v
     ops.push(place.mutateAsync({ tid, bid }));
     Promise.all(ops).then(
       () => toast(task?.done ? "Reopened" : "Moved"),
-      (err) => toast(err instanceof Error ? err.message : "Move failed")
+      (err) => toast(err instanceof Error ? err.message : "Move failed", "error")
     );
   }
   function onDragCancel() {
@@ -593,7 +593,7 @@ export function ColumnDialog({ pid, viewId, state, onClose }: {
         onClose();
         toast(state?.mode === "create" ? "Column added" : "Saved");
       } catch (err) {
-        toast(err instanceof Error ? err.message : "Failed");
+        toast(err instanceof Error ? err.message : "Failed", "error");
       }
     },
   });
@@ -708,7 +708,7 @@ export function BoardSettingsDialog({ pid, viewId, open, onClose }: { pid: numbe
       toast(`Moved ${stale.length} card(s) to Not Now`);
       onClose();
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Tidy failed");
+      toast(err instanceof Error ? err.message : "Tidy failed", "error");
     } finally {
       setBusy(false);
     }

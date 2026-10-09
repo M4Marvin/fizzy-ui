@@ -170,7 +170,7 @@ export function CardDialog() {
       toast("Moved");
       location.hash = `#/board/${pid}`;
     } catch (e) {
-      toast(e instanceof Error ? e.message : "Move failed");
+      toast(e instanceof Error ? e.message : "Move failed", "error");
     }
   }
 

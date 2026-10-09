@@ -1,10 +1,21 @@
-import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+
+export type ToastKind = "ok" | "error";
+
+export interface ToastItem {
+  id: number;
+  msg: string;
+  kind: ToastKind;
+  /** Set just before removal so the exit keyframe can play. */
+  leaving: boolean;
+}
 
 interface AppState {
   cardId: number | null;
-  toastMsg: string | null;
+  toasts: ToastItem[];
   openCard: (id: number | null) => void;
-  toast: (msg: string) => void;
+  toast: (msg: string, kind?: ToastKind) => void;
+  dismissToast: (id: number) => void;
 }
 
 const Ctx = createContext<AppState | null>(null);
@@ -30,6 +41,7 @@ export function getPins(): Pin[] {
 }
 export function setPins(pins: Pin[]) {
   localStorage.setItem(PINS_KEY, JSON.stringify(pins.slice(0, 30)));
+  window.dispatchEvent(new Event("fizzy:pins"));
 }
 
 const COLOR_KEY = "fizzy-ui-bucket-colors";
@@ -48,14 +60,29 @@ export function setBucketColor(bid: number, color: string) {
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [cardId, setCardId] = useState<number | null>(null);
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
-  const timer = useRef(0);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const idRef = useRef(0);
 
-  const toast = useCallback((msg: string) => {
-    setToastMsg(msg);
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setToastMsg(null), 2600);
+  const dismissToast = useCallback((id: number) => {
+    setToasts((list) => list.filter((t) => t.id !== id));
   }, []);
 
-  return <Ctx.Provider value={{ cardId, toastMsg, openCard: setCardId, toast }}>{children}</Ctx.Provider>;
+  const toast = useCallback(
+    (msg: string, kind: ToastKind = "ok") => {
+      const id = ++idRef.current;
+      setToasts((list) => [...list.slice(-2), { id, msg, kind, leaving: false }]);
+      window.setTimeout(() => {
+        setToasts((list) => list.map((t) => (t.id === id ? { ...t, leaving: true } : t)));
+        window.setTimeout(() => dismissToast(id), 160);
+      }, kind === "error" ? 6000 : 2600);
+    },
+    [dismissToast]
+  );
+
+  const value = useMemo(
+    () => ({ cardId, toasts, openCard: setCardId, toast, dismissToast }),
+    [cardId, toasts, toast, dismissToast]
+  );
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

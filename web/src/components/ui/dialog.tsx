@@ -31,6 +31,11 @@ const DialogContent = React.forwardRef<
         "fixed left-1/2 top-1/2 z-50 grid w-[min(46rem,94vw)] max-h-[88dvh] origin-center -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-xl border border-ctp-surface1 bg-ctp-base p-6 shadow-2xl data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out",
         className
       )}
+      onPointerDownOutside={(event) => {
+        const target = event.detail.originalEvent.target as HTMLElement | null;
+        // Toasts float above the page; interacting with one is not a dismiss gesture.
+        if (target?.closest?.("[data-toast-root]")) event.preventDefault();
+      }}
       {...props}
     >
       {children}

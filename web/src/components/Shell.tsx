@@ -210,7 +210,7 @@ export function Shell({ title, actions, children }: { title: string; actions?: R
             className={`absolute bottom-full right-0 mb-2 max-h-[55dvh] w-[min(24rem,90vw)] origin-bottom-right overflow-auto rounded-xl border border-ctp-surface1 bg-ctp-mantle p-2 shadow-2xl transition-[opacity,scale] duration-150 ease-out ${notifsOpen ? "scale-100 opacity-100" : "pointer-events-none scale-95 opacity-0"}`}
           >
             {unread.length > 0 && (
-              <button className="block w-full rounded-lg p-2 text-left transition-colors duration-150 ease-out hover:bg-ctp-surface0" onClick={() => readAll.mutate(undefined, { onError: () => toast("Failed") })}>
+              <button className="block w-full rounded-lg p-2 text-left transition-colors duration-150 ease-out hover:bg-ctp-surface0" onClick={() => readAll.mutate(undefined, { onError: () => toast("Failed", "error") })}>
                 <div>Mark all read</div>
               </button>
             )}
