@@ -4,7 +4,7 @@ import * as Collapsible from "@radix-ui/react-collapsible";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import type { Notification } from "@/lib/api";
+import { api, type Notification } from "@/lib/api";
 import { ago } from "@/lib/format";
 import { getPins, useApp, type Pin as PinnedTask } from "@/lib/store";
 import { useLabels, useNotifications, useProjects, useReadAllNotifications, useWorkspaceTasks } from "@/lib/queries";
@@ -278,8 +278,19 @@ export function Shell({ title, actions, children }: { title: string; actions?: R
               </>
             ))}
           </div>
-          <div className="border-t border-ctp-surface1 p-3 text-center text-xs text-ctp-subtext0">
+          <div className="flex items-center justify-center gap-2 border-t border-ctp-surface1 p-3 text-center text-xs text-ctp-subtext0">
             kanban, as it should be · backed by Vikunja
+            <button
+              type="button"
+              className="cursor-pointer underline underline-offset-2 outline-none transition-colors duration-150 ease-out hover:text-ctp-text focus-visible:ring-2 focus-visible:ring-ring"
+              onClick={() => {
+                api.logout();
+                setMenuOpen(false);
+                window.dispatchEvent(new Event("fizzy:unauthorized"));
+              }}
+            >
+              Sign out
+            </button>
           </div>
         </DialogContent>
       </Dialog>

@@ -67,7 +67,11 @@ function Inner() {
 
   useEffect(() => {
     const onUnauthorized = () => {
-      queryClient.invalidateQueries({ queryKey: ["me"] });
+      // The API cleared the token; stop every in-flight request and drop the
+      // cached identity. Invalidating/refetching here would loop: the refetch
+      // would 401 and dispatch this event again.
+      queryClient.cancelQueries();
+      queryClient.setQueryData(["me"], null);
     };
     window.addEventListener("fizzy:unauthorized", onUnauthorized);
     return () => window.removeEventListener("fizzy:unauthorized", onUnauthorized);
