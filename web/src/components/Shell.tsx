@@ -43,7 +43,7 @@ export function Shell({ title, actions, children }: { title: string; actions?: R
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState<Indexed[]>([]);
   const [notifsOpen, setNotifsOpen] = useState(false);
-  const { data: notifs = [] } = useNotifications(notifsOpen);
+  const { data: notifs = [] } = useNotifications(true);
   const readAll = useReadAllNotifications();
   const { open: sections, toggle: toggleSection } = useCollapsedSections();
 
@@ -64,6 +64,18 @@ export function Shell({ title, actions, children }: { title: string; actions?: R
   useEffect(() => {
     if (pinsOpen) setPins(getPins());
   }, [pinsOpen]);
+
+  // Pins live in localStorage; listen for in-app and cross-tab changes so the
+  // footer badge reflects pinning/unpinning done inside the card dialog.
+  useEffect(() => {
+    const onPins = () => setPins(getPins());
+    window.addEventListener("fizzy:pins", onPins);
+    window.addEventListener("storage", onPins);
+    return () => {
+      window.removeEventListener("fizzy:pins", onPins);
+      window.removeEventListener("storage", onPins);
+    };
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
