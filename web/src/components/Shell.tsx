@@ -124,11 +124,11 @@ export function Shell({ title, actions, children }: { title: string; actions?: R
 
   const section = (key: string, heading: string, body: React.ReactNode) => (
     <Collapsible.Root open={!!sections[key]} onOpenChange={() => toggleSection(key)}>
-      <Collapsible.Trigger className="flex w-full items-center gap-1.5 rounded-md px-1 py-1.5 text-xs font-bold uppercase tracking-wider text-ctp-subtext0 hover:bg-ctp-surface0 hover:text-ctp-text">
-        <ChevronDown className={`h-4 w-4 transition-transform ${sections[key] ? "" : "-rotate-90"}`} />
+      <Collapsible.Trigger className="flex w-full items-center gap-1.5 rounded-md px-1 py-1.5 text-xs font-bold uppercase tracking-wider text-ctp-subtext0 transition-colors duration-150 ease-out hover:bg-ctp-surface0 hover:text-ctp-text">
+        <ChevronDown className={`h-4 w-4 transition-transform duration-200 ease-in-out ${sections[key] ? "" : "-rotate-90"}`} />
         {heading}
       </Collapsible.Trigger>
-      <Collapsible.Content>
+      <Collapsible.Content className="overflow-hidden data-[state=open]:animate-collapse-in data-[state=closed]:animate-collapse-out">
         <ul>{body}</ul>
       </Collapsible.Content>
     </Collapsible.Root>
@@ -148,25 +148,27 @@ export function Shell({ title, actions, children }: { title: string; actions?: R
 
       <main className="mx-auto w-full max-w-[1500px] px-4 pb-24 pt-4 lg:px-8">{children}</main>
 
-      <footer className="fixed inset-x-0 bottom-0 z-50 grid grid-cols-[1fr_auto_1fr] items-end bg-ctp-crust px-4 pb-[calc(0.45rem+env(safe-area-inset-bottom))] pt-2 text-ctp-text">
-        <div className="relative">
+      <footer className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-[1fr_auto_1fr] items-end bg-ctp-crust px-4 pb-[calc(0.45rem+env(safe-area-inset-bottom))] pt-2 text-ctp-text">
+        <div className="relative" data-popover="pins">
           <Button variant="secondary" className="bg-ctp-surface0" onClick={() => setPinsOpen((v) => !v)}>
             <Pin /> Pinned <kbd>P</kbd> {pins.length > 0 && <span className="rounded-full bg-ctp-red px-2 text-xs text-ctp-crust">{pins.length}</span>}
           </Button>
-          {pinsOpen && (
-            <div className="absolute bottom-full left-0 mb-2 max-h-[55dvh] w-[min(24rem,90vw)] overflow-auto rounded-xl border border-ctp-surface1 bg-ctp-mantle p-2 shadow-2xl">
-              {pins.length === 0 && <div className="p-2 text-sm text-ctp-subtext0">No pinned cards. Open a card and pin it.</div>}
-              {pins.map((p) => (
-                <button key={p.id} className="block w-full rounded-lg border-b border-ctp-surface1 p-2 text-left hover:bg-ctp-surface0" onClick={() => { setPinsOpen(false); openCard(p.id); }}>
-                  <div>{p.title}</div>
-                  <div className="text-xs text-ctp-subtext0">#{p.id} · {p.project}</div>
-                </button>
-              ))}
-            </div>
-          )}
+          <div
+            inert={!pinsOpen}
+            aria-hidden={!pinsOpen}
+            className={`absolute bottom-full left-0 mb-2 max-h-[55dvh] w-[min(24rem,90vw)] origin-bottom-left overflow-auto rounded-xl border border-ctp-surface1 bg-ctp-mantle p-2 shadow-2xl transition-[opacity,scale] duration-150 ease-out ${pinsOpen ? "scale-100 opacity-100" : "pointer-events-none scale-95 opacity-0"}`}
+          >
+            {pins.length === 0 && <div className="p-2 text-sm text-ctp-subtext0">No pinned cards. Open a card and pin it.</div>}
+            {pins.map((p) => (
+              <button key={p.id} className="block w-full rounded-lg border-b border-ctp-surface1 p-2 text-left transition-colors duration-150 ease-out hover:bg-ctp-surface0" onClick={() => { setPinsOpen(false); openCard(p.id); }}>
+                <div>{p.title}</div>
+                <div className="text-xs text-ctp-subtext0">#{p.id} · {p.project}</div>
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div className="relative flex justify-center">
+        <div className="relative flex justify-center" data-popover="search">
           {!searchOpen ? (
             <Button variant="secondary" className="bg-ctp-surface0 px-6" onClick={() => { setQuery(""); setSearchOpen(true); }}>
               <Search /> Search <kbd>K</kbd>
@@ -185,10 +187,10 @@ export function Shell({ title, actions, children }: { title: string; actions?: R
                 className="w-[min(34rem,80vw)] bg-ctp-surface0"
               />
               {query.trim() && (
-                <div className="absolute bottom-full left-1/2 mb-2 max-h-[50dvh] w-[min(34rem,90vw)] -translate-x-1/2 overflow-auto rounded-xl border border-ctp-surface1 bg-ctp-mantle shadow-2xl">
+                <div className="absolute bottom-full left-1/2 mb-2 max-h-[50dvh] w-[min(34rem,90vw)] origin-bottom -translate-x-1/2 animate-menu-in overflow-auto rounded-xl border border-ctp-surface1 bg-ctp-mantle shadow-2xl">
                   {hits.length === 0 && <div className="p-3 text-sm text-ctp-subtext0">No matches</div>}
                   {hits.map((t) => (
-                    <button key={t.id} className="block w-full border-b border-ctp-surface1 p-2 text-left hover:bg-ctp-surface0" onClick={() => { setSearchOpen(false); openCard(t.id); }}>
+                    <button key={t.id} className="block w-full border-b border-ctp-surface1 p-2 text-left transition-colors duration-150 ease-out hover:bg-ctp-surface0" onClick={() => { setSearchOpen(false); openCard(t.id); }}>
                       <b>#{t.id}</b> {hi(t.title, query)} <span className="text-ctp-subtext0">· {t.project}</span>
                     </button>
                   ))}
@@ -198,26 +200,28 @@ export function Shell({ title, actions, children }: { title: string; actions?: R
           )}
         </div>
 
-        <div className="relative flex justify-end">
+        <div className="relative flex justify-end" data-popover="notifs">
           <Button variant="secondary" className="bg-ctp-surface0" onClick={() => setNotifsOpen((v) => !v)}>
             <Bell /> Notifications <kbd>N</kbd> {unread.length > 0 && <span className="rounded-full bg-ctp-red px-2 text-xs text-ctp-crust">{unread.length}</span>}
           </Button>
-          {notifsOpen && (
-            <div className="absolute bottom-full right-0 mb-2 max-h-[55dvh] w-[min(24rem,90vw)] overflow-auto rounded-xl border border-ctp-surface1 bg-ctp-mantle p-2 shadow-2xl">
-              {unread.length > 0 && (
-                <button className="block w-full rounded-lg p-2 text-left hover:bg-ctp-surface0" onClick={() => readAll.mutate(undefined, { onError: () => toast("Failed") })}>
-                  <div>Mark all read</div>
-                </button>
-              )}
-              {notifs.slice(0, 20).map((n: Notification) => (
-                <button key={n.id} className="block w-full rounded-lg border-b border-ctp-surface1 p-2 text-left hover:bg-ctp-surface0" onClick={() => n.task_id && (setNotifsOpen(false), openCard(n.task_id))}>
-                  <div>{n.title || "Notification"}</div>
-                  <div className="text-xs text-ctp-subtext0">{n.message} · {ago(n.created)}</div>
-                </button>
-              ))}
-              {notifs.length === 0 && <div className="p-2 text-sm text-ctp-subtext0">All caught up.</div>}
-            </div>
-          )}
+          <div
+            inert={!notifsOpen}
+            aria-hidden={!notifsOpen}
+            className={`absolute bottom-full right-0 mb-2 max-h-[55dvh] w-[min(24rem,90vw)] origin-bottom-right overflow-auto rounded-xl border border-ctp-surface1 bg-ctp-mantle p-2 shadow-2xl transition-[opacity,scale] duration-150 ease-out ${notifsOpen ? "scale-100 opacity-100" : "pointer-events-none scale-95 opacity-0"}`}
+          >
+            {unread.length > 0 && (
+              <button className="block w-full rounded-lg p-2 text-left transition-colors duration-150 ease-out hover:bg-ctp-surface0" onClick={() => readAll.mutate(undefined, { onError: () => toast("Failed") })}>
+                <div>Mark all read</div>
+              </button>
+            )}
+            {notifs.slice(0, 20).map((n: Notification) => (
+              <button key={n.id} className="block w-full rounded-lg border-b border-ctp-surface1 p-2 text-left transition-colors duration-150 ease-out hover:bg-ctp-surface0" onClick={() => n.task_id && (setNotifsOpen(false), openCard(n.task_id))}>
+                <div>{n.title || "Notification"}</div>
+                <div className="text-xs text-ctp-subtext0">{n.message} · {ago(n.created)}</div>
+              </button>
+            ))}
+            {notifs.length === 0 && <div className="p-2 text-sm text-ctp-subtext0">All caught up.</div>}
+          </div>
         </div>
       </footer>
 
@@ -236,7 +240,7 @@ export function Shell({ title, actions, children }: { title: string; actions?: R
               <>
                 {views.map((v) => (
                   <li key={v.hash}>
-                    <button className="flex w-full items-center gap-2 rounded-md p-2 text-left hover:bg-ctp-surface0" onClick={() => { setMenuOpen(false); location.hash = v.hash; }}>
+                    <button className="flex w-full items-center gap-2 rounded-md p-2 text-left transition-colors duration-150 ease-out hover:bg-ctp-surface0" onClick={() => { setMenuOpen(false); location.hash = v.hash; }}>
                       {v.icon} {v.label}
                     </button>
                   </li>
@@ -248,7 +252,7 @@ export function Shell({ title, actions, children }: { title: string; actions?: R
               <>
                 {boards.map((p) => (
                   <li key={p.id}>
-                    <button className="flex w-full items-center gap-2 rounded-md p-2 text-left hover:bg-ctp-surface0" onClick={() => { setMenuOpen(false); location.hash = `#/board/${p.id}` }}>
+                    <button className="flex w-full items-center gap-2 rounded-md p-2 text-left transition-colors duration-150 ease-out hover:bg-ctp-surface0" onClick={() => { setMenuOpen(false); location.hash = `#/board/${p.id}` }}>
                       📋 {p.title}
                     </button>
                   </li>
@@ -260,7 +264,7 @@ export function Shell({ title, actions, children }: { title: string; actions?: R
               <>
                 {tags.map((l) => (
                   <li key={l.id}>
-                    <button className="flex w-full items-center gap-2 rounded-md p-2 text-left hover:bg-ctp-surface0" onClick={() => setMenuOpen(false)}>
+                    <button className="flex w-full items-center gap-2 rounded-md p-2 text-left transition-colors duration-150 ease-out hover:bg-ctp-surface0" onClick={() => setMenuOpen(false)}>
                       🏷 {l.title}
                     </button>
                   </li>

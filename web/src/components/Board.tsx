@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "@tanstack/react-form";
 import * as z from "zod";
 import {
@@ -84,7 +84,7 @@ function CardView({ t, project, color, done, overlay }: { t: Task; project: stri
   const creator = t.created_by;
   return (
     <article
-      className={`relative rounded-[10px] border border-ctp-surface1 bg-ctp-mantle p-2 shadow-sm ${t.is_favorite ? "border-ctp-peach shadow-[0_0_0_1px_var(--color-ctp-peach),0_4px_14px_rgba(250,179,135,0.45)]" : ""} ${done ? "opacity-75" : ""} ${overlay ? "rotate-2 shadow-2xl" : ""}`}
+      className={`relative rounded-[10px] border border-ctp-surface1 bg-ctp-mantle p-2 shadow-sm ${t.is_favorite ? "border-ctp-peach shadow-[0_0_0_1px_var(--color-ctp-peach),0_4px_14px_rgba(250,179,135,0.45)]" : ""} ${done ? "opacity-75" : ""} ${overlay ? "rotate-2 shadow-2xl transition-transform duration-150 ease-out" : ""}`}
       style={{
         borderLeft: `6px solid ${color}`,
         background: t.is_favorite ? "linear-gradient(135deg, #f9e2af, #fab387 60%, #f5c2e7)" : undefined,
@@ -141,7 +141,7 @@ function CardView({ t, project, color, done, overlay }: { t: Task; project: stri
 function DraggableCard({ t, project, color, done }: { t: Task; project: string; color: string; done?: boolean }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: t.id, data: { task: t } });
   return (
-    <div ref={setNodeRef} {...listeners} {...attributes} className={`touch-none ${isDragging ? "opacity-40" : ""}`} data-task-card={t.id}>
+    <div ref={setNodeRef} {...listeners} {...attributes} className={`touch-none transition-opacity duration-150 ease-out ${isDragging ? "opacity-40" : "opacity-100"}`} data-task-card={t.id}>
       <CardView t={t} project={project} color={color} done={done} />
     </div>
   );
@@ -174,14 +174,14 @@ function ColumnSection(props: {
   return (
     <section
       ref={dropId ? setNodeRef : undefined}
-      className={`flex shrink-0 flex-col rounded-xl border ${expanded ? "w-[300px]" : "w-11"} ${isOver ? "ring-2 ring-ctp-sapphire" : ""}`}
+      className={`flex shrink-0 flex-col rounded-xl border transition-[width] duration-200 ease-in-out ${expanded ? "w-[300px]" : "w-11"} ${isOver ? "ring-2 ring-ctp-sapphire" : ""}`}
       style={{ background: tint(color, 13), borderColor: isOver ? undefined : tint(color, 35) }}
     >
       <div className={`grid items-center gap-1 p-2 ${expanded ? "grid-cols-[auto_1fr_auto]" : "grid-cols-1 justify-items-center"}`}>
         {!bare && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button className="rounded-md px-1 text-ctp-subtext0 hover:bg-ctp-surface1 hover:text-ctp-text" title="Column options">
+              <button className="rounded-md px-1 text-ctp-subtext0 transition-colors duration-150 ease-out hover:bg-ctp-surface1 hover:text-ctp-text" title="Column options">
                 <Ellipsis className="h-4 w-4" />
               </button>
             </DropdownMenuTrigger>
@@ -191,7 +191,7 @@ function ColumnSection(props: {
           </DropdownMenu>
         )}
         <button
-          className="m-0 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-left text-[0.92rem] font-extrabold"
+          className="m-0 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap rounded text-left text-[0.92rem] font-extrabold transition-[color,transform] duration-150 ease-out active:scale-[0.98]"
           style={{ writingMode: expanded ? undefined : "vertical-rl" }}
           title={expanded ? "Collapse" : "Open"}
           onClick={onToggle}
@@ -203,7 +203,7 @@ function ColumnSection(props: {
             {list.length > 99 ? "99+" : list.length}
           </span>
           {!bare && (
-            <button className="rounded-md px-1 text-ctp-subtext0 hover:bg-ctp-surface1 hover:text-ctp-text" title="Zoom into grid" onClick={onZoom}>
+            <button className="rounded-md px-1 text-ctp-subtext0 transition-colors duration-150 ease-out hover:bg-ctp-surface1 hover:text-ctp-text" title="Zoom into grid" onClick={onZoom}>
               <Expand className="h-4 w-4" />
             </button>
           )}
@@ -217,7 +217,7 @@ function ColumnSection(props: {
             ))}
           </div>
           {!bare && (
-            <button onClick={onAddCard} className="mx-2 mb-2 rounded-lg border border-dashed border-ctp-overlay0 p-1.5 text-ctp-subtext0 hover:text-ctp-text">
+            <button onClick={onAddCard} className="mx-2 mb-2 rounded-lg border border-dashed border-ctp-overlay0 p-1.5 text-ctp-subtext0 transition-colors duration-150 ease-out active:scale-[0.99] hover:border-ctp-overlay2 hover:text-ctp-text">
               + Add a card
             </button>
           )}
@@ -243,6 +243,8 @@ export function Board({ pid, onTitle }: { pid: number; onTitle: (t: string) => v
   const [colDialog, setColDialog] = useState<{ mode: "create" } | { mode: "edit"; bucket: Bucket } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [zoom, setZoom] = useState<{ bucket: Bucket; color: string } | null>(null);
+  const [zoomClosing, setZoomClosing] = useState(false);
+  const zoomTimer = useRef(0);
   const [filters, setFilters] = useState<Filters>({ text: "", golden: false, mine: false, labelId: null });
   const [activeTask, setActiveTask] = useState<Task | null>(null);
   const place = usePlaceTask(pid, vid ?? 0);
@@ -255,6 +257,17 @@ export function Board({ pid, onTitle }: { pid: number; onTitle: (t: string) => v
 
   useEffect(() => onTitle(project?.title ?? ""), [project, onTitle]);
 
+  // Zoom overlay exits with an animation; unmount after the keyframe ends.
+  const closeZoom = useCallback(() => {
+    setZoomClosing(true);
+    window.clearTimeout(zoomTimer.current);
+    zoomTimer.current = window.setTimeout(() => {
+      setZoom(null);
+      setZoomClosing(false);
+    }, 140);
+  }, []);
+  useEffect(() => () => window.clearTimeout(zoomTimer.current), []);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = document.activeElement as HTMLElement | null;
@@ -263,7 +276,7 @@ export function Board({ pid, onTitle }: { pid: number; onTitle: (t: string) => v
         return;
       }
       if (e.key === "Escape" && zoom) {
-        setZoom(null);
+        closeZoom();
         return;
       }
       if (e.key === "c" || e.key === "C") {
@@ -281,7 +294,7 @@ export function Board({ pid, onTitle }: { pid: number; onTitle: (t: string) => v
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("fizzy:add-card", onCard);
     };
-  }, [zoom]);
+  }, [zoom, closeZoom]);
 
   const zones = useMemo(() => {
     const buckets = bucketsQ.data ?? [];
@@ -510,25 +523,25 @@ export function Board({ pid, onTitle }: { pid: number; onTitle: (t: string) => v
               onMenu={() => {}}
               onAddCard={() => {}}
             />
-            <button onClick={() => setColDialog({ mode: "create" })} title="Add column" className="self-start rounded-xl border border-dashed border-ctp-overlay0 px-3 py-2 text-xl text-ctp-subtext0 hover:text-ctp-text">
+            <button onClick={() => setColDialog({ mode: "create" })} title="Add column" className="self-start rounded-xl border border-dashed border-ctp-overlay0 px-3 py-2 text-xl text-ctp-subtext0 transition-[color,border-color,transform] duration-150 ease-out active:scale-[0.97] hover:border-ctp-overlay2 hover:text-ctp-text">
               <Plus className="h-5 w-5" />
             </button>
           </div>
         </div>
-        <DragOverlay dropAnimation={{ duration: 150, easing: "ease" }}>
+        <DragOverlay dropAnimation={{ duration: 200, easing: "cubic-bezier(0.23, 1, 0.32, 1)" }}>
           {activeTask ? <CardView t={activeTask} project={pname} color={MAYBE_COLOR} overlay /> : null}
         </DragOverlay>
       </DndContext>
       {zoom && (
-        <div className="fixed inset-0 z-40 overflow-auto bg-ctp-crust/80 p-6" onClick={() => setZoom(null)}>
-          <div className="mx-auto max-w-6xl" onClick={(e) => e.stopPropagation()}>
+        <div className={`fixed inset-0 z-40 overflow-auto bg-ctp-crust/80 p-6 ${zoomClosing ? "animate-fade-out" : "animate-fade-in"}`} onClick={closeZoom}>
+          <div className={`mx-auto max-w-6xl ${zoomClosing ? "animate-pop-out" : "animate-pop-in"}`} onClick={(e) => e.stopPropagation()}>
             <div className="mb-3 flex items-center gap-2">
               <h2 className="text-xl font-extrabold">{zoom.bucket.title}</h2>
               <span className="rounded-full px-2 py-0.5 text-xs font-bold text-ctp-crust" style={{ background: zoom.color }}>
                 {(byBucket.get(zoom.bucket.id) || []).length}
               </span>
               <span className="flex-1" />
-              <Button variant="secondary" onClick={() => setZoom(null)}><X /> Close (Esc)</Button>
+              <Button variant="secondary" onClick={closeZoom}><X /> Close (Esc)</Button>
             </div>
             <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3">
               {(byBucket.get(zoom.bucket.id) || []).map((t) => (

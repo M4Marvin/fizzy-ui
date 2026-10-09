@@ -38,7 +38,7 @@ function ActivityColumn({ title, items }: { title: string; items: Item[] }) {
           <ul className="grid gap-1.5">
             {list.map((t) => (
               <li key={`${t.pid}-${t.id}`}>
-                <button onClick={() => openCard(t.id)} className="block w-full rounded-lg border border-ctp-surface1 bg-ctp-mantle px-2.5 py-1.5 text-left text-sm hover:border-ctp-sapphire">
+                <button onClick={() => openCard(t.id)} className="block w-full rounded-lg border border-ctp-surface1 bg-ctp-mantle px-2.5 py-1.5 text-left text-sm transition-[border-color,transform] duration-150 ease-out active:scale-[0.99] hover:border-ctp-sapphire">
                   <span className="text-xs text-ctp-subtext0">{ago(t.updated)}</span>
                   <span className="ml-2">{t.golden && "🎫 "}<b>{t.project}</b> — {t.title}</span>
                 </button>
@@ -118,7 +118,7 @@ export function Home({ onBoard }: { onBoard: (pid: number) => void }) {
     <div>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3">
         {projects.map((p) => (
-          <button key={p.id} onClick={() => onBoard(p.id)} className="rounded-xl border border-ctp-surface1 bg-ctp-mantle p-4 text-left shadow-sm hover:border-ctp-sapphire">
+          <button key={p.id} onClick={() => onBoard(p.id)} className="rounded-xl border border-ctp-surface1 bg-ctp-mantle p-4 text-left shadow-sm transition-[border-color,box-shadow,transform] duration-150 ease-out active:scale-[0.99] hover:border-ctp-sapphire">
             <h2 className="mb-1 text-base font-bold">{p.title}</h2>
             <div className="text-sm text-ctp-subtext0">{counts[p.id] ?? "…"} open</div>
           </button>
@@ -166,7 +166,7 @@ export function GoldenView() {
           <button
             key={t.id}
             onClick={() => openCard(t.id)}
-            className="rounded-xl border border-ctp-peach p-3 text-left shadow-[0_0_0_1px_var(--color-ctp-peach)]"
+            className="rounded-xl border border-ctp-peach p-3 text-left shadow-[0_0_0_1px_var(--color-ctp-peach)] transition-transform duration-150 ease-out active:scale-[0.99]"
             style={{ background: "linear-gradient(135deg, #f9e2af, #fab387 60%, #f5c2e7)", color: "#11111b" }}
           >
             <div className="text-xs font-bold uppercase opacity-70">{t.project}</div>
@@ -209,7 +209,7 @@ export function AddedView() {
       <ul className="grid gap-2">
         {(q.data ?? []).map((t) => (
           <li key={t.id}>
-            <button onClick={() => openCard(t.id)} className="block w-full rounded-lg border border-ctp-surface1 bg-ctp-mantle p-2 text-left hover:border-ctp-sapphire">
+            <button onClick={() => openCard(t.id)} className="block w-full rounded-lg border border-ctp-surface1 bg-ctp-mantle p-2 text-left transition-[border-color,transform] duration-150 ease-out active:scale-[0.99] hover:border-ctp-sapphire">
               <b>{t.project}</b> — {t.title} <span className="text-xs text-ctp-subtext0">· {ago(t.created)}{t.done ? " · done" : ""}</span>
             </button>
           </li>

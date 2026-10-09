@@ -283,14 +283,14 @@ export function CardDialog() {
                   </div>
                   <div className="mb-2 h-1 overflow-hidden rounded-full bg-ctp-surface1">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-ctp-teal to-ctp-green transition-all"
-                      style={{ width: `${steps.length ? (steps.filter((s) => s.done).length / steps.length) * 100 : 0}%` }}
+                      className="h-full w-full origin-left rounded-full bg-gradient-to-r from-ctp-teal to-ctp-green transition-transform duration-200 ease-out"
+                      style={{ transform: `scaleX(${steps.length ? steps.filter((s) => s.done).length / steps.length : 0})` }}
                     />
                   </div>
                   <ol className="grid gap-1">
                     {steps.map((s) => (
                       <li key={s.index}>
-                        <label className={`grid cursor-pointer grid-cols-[auto_1fr] items-start gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-ctp-surface0 ${s.done ? "opacity-70" : ""}`}>
+                        <label className={`grid cursor-pointer grid-cols-[auto_1fr] items-start gap-2.5 rounded-lg px-2 py-1.5 transition-colors duration-150 ease-out hover:bg-ctp-surface0 ${s.done ? "opacity-70" : ""}`}>
                           <input
                             type="checkbox"
                             checked={s.done}
@@ -541,7 +541,7 @@ function RailButton({ title, onClick, active, activeClass, danger, children }: {
     <button
       title={title}
       onClick={onClick}
-      className={`flex h-10 w-10 items-center justify-center rounded-xl border transition-all hover:scale-105 ${
+      className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border transition-[color,background-color,border-color,transform] duration-150 ease-out active:scale-[0.96] hover-fine:scale-105 ${
         danger
           ? "border-ctp-surface1 text-ctp-subtext0 hover:border-ctp-red hover:text-ctp-red"
           : active
@@ -594,7 +594,7 @@ function MoveList({ pid, vid, currentBid, accent, onMove }: { pid: number; vid: 
         return (
           <li key={b.id}>
             <button
-              className={`flex w-full items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left text-sm transition-all hover:translate-x-0.5 ${
+              className={`flex w-full cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left text-sm transition-[color,background-color,border-color,transform] duration-150 ease-out hover-fine:translate-x-0.5 ${
                 current ? "font-bold" : "border-ctp-surface1 bg-ctp-base hover:border-ctp-sapphire"
               }`}
               style={current ? { borderColor: accent, background: `color-mix(in srgb, ${accent} 14%, transparent)` } : undefined}

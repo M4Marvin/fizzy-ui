@@ -1,6 +1,15 @@
 @import "tailwindcss";
 @import "@catppuccin/tailwindcss/mocha.css";
 
+/* Hover effects for devices that actually have a pointer (touch fires false hovers). */
+@custom-variant hover-fine {
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      @slot;
+    }
+  }
+}
+
 :root {
   color-scheme: dark;
   --radius: 0.625rem;
@@ -49,6 +58,51 @@
   --color-ring: var(--ring);
 }
 
+/* Motion foundations: stronger easings than the weak CSS defaults, plus the
+   enter/exit keyframes Radix Presence waits on (it unmounts on animationend). */
+@theme {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+
+  --animate-fade-in: ctp-fade-in 200ms var(--ease-out);
+  --animate-fade-out: ctp-fade-out 150ms var(--ease-out);
+  --animate-pop-in: ctp-pop-in 200ms var(--ease-out);
+  --animate-pop-out: ctp-pop-out 150ms var(--ease-out);
+  --animate-menu-in: ctp-pop-in 150ms var(--ease-out);
+  --animate-menu-out: ctp-pop-out 125ms var(--ease-out);
+  --animate-toast-in: ctp-toast-in 200ms var(--ease-out);
+  --animate-toast-out: ctp-toast-out 150ms var(--ease-out);
+  --animate-collapse-in: ctp-collapse-in 200ms var(--ease-in-out);
+  --animate-collapse-out: ctp-collapse-out 175ms var(--ease-in-out);
+
+  @keyframes ctp-fade-in {
+    from { opacity: 0; }
+  }
+  @keyframes ctp-fade-out {
+    to { opacity: 0; }
+  }
+  @keyframes ctp-pop-in {
+    from { opacity: 0; scale: 0.95; }
+  }
+  @keyframes ctp-pop-out {
+    to { opacity: 0; scale: 0.95; }
+  }
+  @keyframes ctp-toast-in {
+    from { opacity: 0; translate: 0 8px; }
+  }
+  @keyframes ctp-toast-out {
+    to { opacity: 0; translate: 0 8px; }
+  }
+  @keyframes ctp-collapse-in {
+    from { height: 0; opacity: 0; }
+    to { height: var(--radix-collapsible-content-height); opacity: 1; }
+  }
+  @keyframes ctp-collapse-out {
+    from { height: var(--radix-collapsible-content-height); opacity: 1; }
+    to { height: 0; opacity: 0; }
+  }
+}
+
 @layer base {
   * {
     @apply border-border;
@@ -64,5 +118,18 @@
     padding: 0 0.4em;
     opacity: 0.7;
     margin-left: 0.4em;
+  }
+}
+
+/* Reduced motion: keep comprehension (color/opacity) fades, drop movement. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-property: opacity, color, background-color, border-color, box-shadow !important;
+    transition-duration: 150ms !important;
+    scroll-behavior: auto !important;
   }
 }

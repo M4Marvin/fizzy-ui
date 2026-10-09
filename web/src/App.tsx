@@ -46,7 +46,7 @@ function Assigned() {
       <ul className="grid gap-2">
         {rows.map((t) => (
           <li key={t.id}>
-            <button onClick={() => openCard(t.id)} className="block w-full rounded-lg border border-ctp-surface1 bg-ctp-mantle p-2 text-left hover:border-ctp-sapphire">
+            <button onClick={() => openCard(t.id)} className="block w-full rounded-lg border border-ctp-surface1 bg-ctp-mantle p-2 text-left transition-[border-color,transform] duration-150 ease-out active:scale-[0.99] hover:border-ctp-sapphire">
               <b>{t.project}</b> — {t.title}
             </button>
           </li>
