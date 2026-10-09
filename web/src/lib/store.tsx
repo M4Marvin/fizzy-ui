@@ -13,9 +13,12 @@ export interface ToastItem {
 interface AppState {
   cardId: number | null;
   toasts: ToastItem[];
+  /** Global tag filter, set from the J-menu and applied to the open board. */
+  labelFilter: number | null;
   openCard: (id: number | null) => void;
   toast: (msg: string, kind?: ToastKind) => void;
   dismissToast: (id: number) => void;
+  setLabelFilter: (id: number | null) => void;
 }
 
 const Ctx = createContext<AppState | null>(null);
@@ -61,6 +64,7 @@ export function setBucketColor(bid: number, color: string) {
 export function AppProvider({ children }: { children: ReactNode }) {
   const [cardId, setCardId] = useState<number | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [labelFilter, setLabelFilter] = useState<number | null>(null);
   const idRef = useRef(0);
 
   const dismissToast = useCallback((id: number) => {
@@ -80,8 +84,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ cardId, toasts, openCard: setCardId, toast, dismissToast }),
-    [cardId, toasts, toast, dismissToast]
+    () => ({ cardId, toasts, labelFilter, openCard: setCardId, toast, dismissToast, setLabelFilter }),
+    [cardId, toasts, labelFilter, toast, dismissToast]
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

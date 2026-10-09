@@ -225,7 +225,7 @@ function ColumnSection(props: {
 }
 
 export function Board({ pid, onTitle }: { pid: number; onTitle: (t: string) => void }) {
-  const { toast } = useApp();
+  const { toast, labelFilter, setLabelFilter } = useApp();
   const { data: projects = [] } = useProjects();
   const { data: me } = useMe();
   const project = projects.find((p) => p.id === pid);
@@ -248,7 +248,7 @@ export function Board({ pid, onTitle }: { pid: number; onTitle: (t: string) => v
   const [zoom, setZoom] = useState<{ bucket: Bucket; color: string } | null>(null);
   const [zoomClosing, setZoomClosing] = useState(false);
   const zoomTimer = useRef(0);
-  const [filters, setFilters] = useState<Filters>({ text: "", golden: false, mine: false, labelId: null });
+  const [filters, setFilters] = useState<Filters>({ text: "", golden: false, mine: false, labelId: labelFilter });
   const [activeTask, setActiveTask] = useState<Task | null>(null);
   const place = usePlaceTask(pid, vid ?? 0);
   const updateTask = useUpdateTask(pid, vid ?? 0);
@@ -302,6 +302,11 @@ export function Board({ pid, onTitle }: { pid: number; onTitle: (t: string) => v
       window.removeEventListener("fizzy:add-card", onCard);
     };
   }, [zoom, closeZoom]);
+
+  // Tag chosen from the J-menu applies to whichever board is open.
+  useEffect(() => {
+    setFilters((f) => ({ ...f, labelId: labelFilter }));
+  }, [labelFilter]);
 
   const zones = useMemo(() => {
     const buckets = bucketsQ.data ?? [];
@@ -434,7 +439,11 @@ export function Board({ pid, onTitle }: { pid: number; onTitle: (t: string) => v
           <select
             className="h-8 rounded-md border border-ctp-surface1 bg-ctp-mantle px-2 text-sm"
             value={filters.labelId ?? ""}
-            onChange={(e) => setFilters({ ...filters, labelId: e.target.value ? +e.target.value : null })}
+            onChange={(e) => {
+              const id = e.target.value ? +e.target.value : null;
+              setFilters({ ...filters, labelId: id });
+              setLabelFilter(id);
+            }}
           >
             <option value="">All tags</option>
             {boardLabels.map(([id, title]) => (
@@ -443,7 +452,7 @@ export function Board({ pid, onTitle }: { pid: number; onTitle: (t: string) => v
           </select>
         )}
         {filtering ? (
-          <Button size="sm" variant="ghost" onClick={() => setFilters({ text: "", golden: false, mine: false, labelId: null })}>Clear</Button>
+          <Button size="sm" variant="ghost" onClick={() => { setFilters({ text: "", golden: false, mine: false, labelId: null }); setLabelFilter(null); }}>Clear</Button>
         ) : null}
         <span className="flex-1" />
         <Button size="sm" variant="secondary" title="Board settings" onClick={() => setSettingsOpen(true)}>

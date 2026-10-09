@@ -22,6 +22,7 @@ import { dueChip, flipStep, initials, parseSteps, stripSteps } from "@/lib/forma
 import { GOLD_GRADIENT, GOLD_INK, PALETTE } from "@/lib/palette";
 import { getBucketColors, getPins, setPins, useApp } from "@/lib/store";
 import {
+  qk,
   queryClient,
   useAddComment,
   useBucketTasks,
@@ -70,6 +71,7 @@ export function CardDialog() {
 
   const [editing, setEditing] = useState(false);
   const [labelsOpen, setLabelsOpen] = useState(false);
+  const [watching, setWatching] = useState<boolean | null>(null);
   const [stepText, setStepText] = useState("");
   const [movePid, setMovePid] = useState<number | null>(null);
   const moveKanban = useKanbanView(movePid ?? 0);
@@ -93,6 +95,7 @@ export function CardDialog() {
   useEffect(() => {
     setEditing(false);
     setLabelsOpen(false);
+    setWatching(null);
     setStepText("");
     setMovePid(null);
   }, [cardId]);
@@ -220,10 +223,20 @@ export function CardDialog() {
     try {
       await api.updateTask(task.id, { project_id: pid });
       const v = await api.kanbanView(pid).catch(() => undefined);
-      if (v) await api.placeTask(pid, v.id, bid, task.id).catch(() => {});
-      queryClient.invalidateQueries({ queryKey: ["projectTasks"] });
-      queryClient.invalidateQueries({ queryKey: ["bucketTasks"] });
-      queryClient.invalidateQueries({ queryKey: ["task", task.id] });
+      if (v) {
+        try {
+          await api.placeTask(pid, v.id, bid, task.id);
+        } catch {
+          toast("Moved board, but couldn't place it in the column", "error");
+        }
+      }
+      queryClient.invalidateQueries({ queryKey: qk.projectTasks(pid) });
+      queryClient.invalidateQueries({ queryKey: qk.projectTasks(task.project_id) });
+      if (v) {
+        queryClient.invalidateQueries({ queryKey: qk.bucketTasks(pid, v.id) });
+        queryClient.invalidateQueries({ queryKey: qk.buckets(pid, v.id) });
+      }
+      queryClient.invalidateQueries({ queryKey: qk.task(task.id) });
       openCard(null);
       toast("Moved");
       location.hash = `#/board/${pid}`;
@@ -352,7 +365,12 @@ export function CardDialog() {
                           <input
                             type="checkbox"
                             checked={s.done}
-                            onChange={() => update.mutate({ tid: task.id, patch: { title: task.title, description: flipStep(task.description, s.index) } })}
+                            onChange={() =>
+                              update.mutate(
+                                { tid: task.id, patch: { description: flipStep(task.description, s.index) } },
+                                { onError: (err) => toast(err instanceof Error ? err.message : "Update failed", "error") }
+                              )
+                            }
                             className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-ctp-teal"
                           />
                           <span className={s.done ? "text-ctp-subtext0 line-through" : ""}>{s.text}</span>
@@ -366,7 +384,7 @@ export function CardDialog() {
                       variant="secondary"
                       onClick={() => {
                         if (!stepText.trim()) return;
-                        update.mutate({ tid: task.id, patch: { title: task.title, description: (task.description || "") + `\n- [ ] ${stepText.trim()}` } });
+                        update.mutate({ tid: task.id, patch: { description: (task.description || "") + `\n- [ ] ${stepText.trim()}` } });
                         setStepText("");
                       }}
                     >
@@ -383,10 +401,15 @@ export function CardDialog() {
                     vid={vid}
                     currentBid={currentBid}
                     accent={accent}
-                    onMove={(bid) => {
-                      place.mutate({ tid: task.id, bid });
-                      openCard(null);
-                      toast("Moved");
+                    onMove={async (bid) => {
+                      if (bid === currentBid) return;
+                      try {
+                        await place.mutateAsync({ tid: task.id, bid });
+                        openCard(null);
+                        toast("Moved");
+                      } catch (err) {
+                        toast(err instanceof Error ? err.message : "Move failed", "error");
+                      }
                     }}
                   />
                 </div>
@@ -523,14 +546,16 @@ export function CardDialog() {
                 <Bookmark className={`h-[18px] w-[18px] ${pinned ? "fill-current" : ""}`} />
               </RailButton>
               <RailButton
-                title="Watch"
+                title={watching ? "Unwatch" : "Watch"}
+                active={watching === true}
                 onClick={async () => {
+                  const next = !(watching === true);
                   try {
-                    await api.subscribe(task.id, true);
-                    toast("Watching");
-                  } catch {
-                    await api.subscribe(task.id, false);
-                    toast("Unwatched");
+                    await api.subscribe(task.id, next);
+                    setWatching(next);
+                    toast(next ? "Watching" : "Unwatched");
+                  } catch (err) {
+                    toast(err instanceof Error ? err.message : "Could not change watch", "error");
                   }
                 }}
               >
@@ -552,12 +577,16 @@ export function CardDialog() {
                 title="Delete"
                 danger
                 onClick={async () => {
-                  if (!confirm("Delete this card?")) return;
-                  await api.deleteTask(task.id);
-                  queryClient.invalidateQueries({ queryKey: ["projectTasks"] });
-                  queryClient.invalidateQueries({ queryKey: ["bucketTasks"] });
-                  openCard(null);
-                  toast("Deleted");
+                  if (!confirm(`Delete "${task.title}"? This cannot be undone.`)) return;
+                  try {
+                    await api.deleteTask(task.id);
+                    queryClient.invalidateQueries({ queryKey: qk.projectTasks(task.project_id) });
+                    queryClient.invalidateQueries({ queryKey: ["bucketTasks", task.project_id] });
+                    openCard(null);
+                    toast("Deleted");
+                  } catch (err) {
+                    toast(err instanceof Error ? err.message : "Delete failed", "error");
+                  }
                 }}
               >
                 <Trash2 className="h-[18px] w-[18px]" />

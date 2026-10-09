@@ -32,7 +32,7 @@ function useCollapsedSections() {
 }
 
 export function Shell({ title, actions, children }: { title: string; actions?: React.ReactNode; children: React.ReactNode }) {
-  const { openCard, toast } = useApp();
+  const { openCard, toast, setLabelFilter } = useApp();
   const { data: projects = [] } = useProjects();
   const { data: labels = [] } = useLabels();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -285,7 +285,7 @@ export function Shell({ title, actions, children }: { title: string; actions?: R
               <>
                 {tags.map((l) => (
                   <li key={l.id}>
-                    <button className="flex w-full items-center gap-2 rounded-md p-2 text-left transition-colors duration-150 ease-out hover:bg-ctp-surface0" onClick={() => setMenuOpen(false)}>
+                    <button className="flex w-full items-center gap-2 rounded-md p-2 text-left transition-colors duration-150 ease-out hover:bg-ctp-surface0" onClick={() => { setMenuOpen(false); setLabelFilter(l.id); toast(`Filtering by #${l.title}`); }}>
                       🏷 {l.title}
                     </button>
                   </li>
