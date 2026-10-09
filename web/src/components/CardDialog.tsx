@@ -96,6 +96,43 @@ export function CardDialog() {
     setMovePid(null);
   }, [cardId]);
 
+  // Card-level shortcuts advertised by the action-rail titles.
+  useEffect(() => {
+    if (!cardId) return;
+    const onKey = (e: KeyboardEvent) => {
+      const el = document.activeElement as HTMLElement | null;
+      if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (e.shiftKey) {
+        if (k === "g") {
+          e.preventDefault();
+          toggleGolden();
+        } else if (k === "p") {
+          e.preventDefault();
+          togglePin();
+        }
+        return;
+      }
+      if (k === "e") {
+        e.preventDefault();
+        setEditing((v) => !v);
+      } else if (k === "d") {
+        e.preventDefault();
+        toggleDone();
+      } else if (k === "t") {
+        e.preventDefault();
+        setLabelsOpen((v) => !v);
+      } else if (k === "m") {
+        e.preventDefault();
+        void toggleAssign();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardId, task, me]);
+
   const editForm = useForm({
     defaultValues: { title: task?.title ?? "", desc: task?.description ?? "", due: (task?.due_date || "").slice(0, 10) },
     validators: { onSubmit: editSchema },
@@ -157,6 +194,26 @@ export function CardDialog() {
     toast(has ? "Unpinned" : "Pinned");
   }
 
+  function toggleGolden() {
+    if (!task) return;
+    update.mutate({ tid: task.id, patch: { is_favorite: !task.is_favorite } });
+  }
+
+  function toggleDone() {
+    if (!task) return;
+    update.mutate({ tid: task.id, patch: { done: !task.done } });
+    openCard(null);
+    toast(task.done ? "Reopened" : "Done");
+  }
+
+  async function toggleAssign() {
+    if (!task || !me) return;
+    const assigned = (task.assignees || []).some((a) => a.id === me.id);
+    await api.toggleAssignee(task.id, me.id, assigned);
+    queryClient.invalidateQueries({ queryKey: ["task", task.id] });
+    toast(assigned ? "Unassigned" : "Assigned to you");
+  }
+
   async function moveToBoard(pid: number, bid: number) {
     if (!task) return;
     try {
@@ -195,7 +252,7 @@ export function CardDialog() {
                 size="icon"
                 variant="secondary"
                 title="Golden ticket (Shift+G)"
-                onClick={() => update.mutate({ tid: task.id, patch: { is_favorite: !task.is_favorite } })}
+                onClick={toggleGolden}
                 className={`h-11 w-11 rounded-2xl ${task.is_favorite ? "border-ctp-peach bg-gradient-to-br from-ctp-yellow via-ctp-peach to-ctp-pink text-ctp-crust shadow-[0_2px_12px_rgba(250,179,135,0.5)]" : ""}`}
               >
                 <Ticket className="h-5 w-5" />
@@ -454,18 +511,14 @@ export function CardDialog() {
                 <Pencil className="h-[18px] w-[18px]" />
               </RailButton>
               <RailButton
-                title={task.done ? "Reopen" : "Done (D)"}
+                title={task.done ? "Reopen (D)" : "Done (D)"}
                 active={task.done}
                 activeClass="border-ctp-green text-ctp-green"
-                onClick={() => {
-                  update.mutate({ tid: task.id, patch: { done: !task.done } });
-                  openCard(null);
-                  toast(task.done ? "Reopened" : "Done");
-                }}
+                onClick={toggleDone}
               >
                 {task.done ? <Undo2 className="h-[18px] w-[18px]" /> : <Check className="h-[18px] w-[18px]" />}
               </RailButton>
-              <RailButton title="Pin" active={pinned} activeClass="border-ctp-peach text-ctp-peach" onClick={togglePin}>
+              <RailButton title="Pin (Shift+P)" active={pinned} activeClass="border-ctp-peach text-ctp-peach" onClick={togglePin}>
                 <Bookmark className={`h-[18px] w-[18px] ${pinned ? "fill-current" : ""}`} />
               </RailButton>
               <RailButton
@@ -486,13 +539,7 @@ export function CardDialog() {
                 title="Assign to me (M)"
                 active={(task.assignees || []).some((a) => a.id === me?.id)}
                 activeClass="border-ctp-sapphire text-ctp-sapphire"
-                onClick={async () => {
-                  if (!me) return;
-                  const assigned = (task.assignees || []).some((a) => a.id === me.id);
-                  await api.toggleAssignee(task.id, me.id, assigned);
-                  queryClient.invalidateQueries({ queryKey: ["task", task.id] });
-                  toast(assigned ? "Unassigned" : "Assigned to you");
-                }}
+                onClick={() => void toggleAssign()}
               >
                 <UserPlus className="h-[18px] w-[18px]" />
               </RailButton>
@@ -539,9 +586,12 @@ function RailButton({ title, onClick, active, activeClass, danger, children }: {
 }) {
   return (
     <button
+      type="button"
       title={title}
+      aria-label={title}
+      aria-pressed={active}
       onClick={onClick}
-      className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border transition-[color,background-color,border-color,transform] duration-150 ease-out active:scale-[0.96] hover-fine:scale-105 ${
+      className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border outline-none transition-[color,background-color,border-color,transform] duration-150 ease-out active:scale-[0.96] hover-fine:scale-105 focus-visible:ring-2 focus-visible:ring-ring ${
         danger
           ? "border-ctp-surface1 text-ctp-subtext0 hover:border-ctp-red hover:text-ctp-red"
           : active
