@@ -271,15 +271,13 @@ export function Board({ pid, onTitle }: { pid: number; onTitle: (t: string) => v
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = document.activeElement as HTMLElement | null;
-      if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) {
-        if (e.key === "Escape") el.blur();
-        return;
-      }
+      if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
       if (e.key === "Escape" && zoom) {
         closeZoom();
         return;
       }
-      if (e.key === "c" || e.key === "C") {
+      if ((e.key === "c" || e.key === "C") && !document.querySelector('[role="dialog"], [data-modal]')) {
+        e.preventDefault();
         setCardBucket(undefined);
         setCardOpen(true);
       }
@@ -533,7 +531,7 @@ export function Board({ pid, onTitle }: { pid: number; onTitle: (t: string) => v
         </DragOverlay>
       </DndContext>
       {zoom && (
-        <div className={`fixed inset-0 z-40 overflow-auto bg-ctp-crust/80 p-6 ${zoomClosing ? "animate-fade-out" : "animate-fade-in"}`} onClick={closeZoom}>
+        <div data-modal className={`fixed inset-0 z-40 overflow-auto bg-ctp-crust/80 p-6 ${zoomClosing ? "animate-fade-out" : "animate-fade-in"}`} onClick={closeZoom}>
           <div className={`mx-auto max-w-6xl ${zoomClosing ? "animate-pop-out" : "animate-pop-in"}`} onClick={(e) => e.stopPropagation()}>
             <div className="mb-3 flex items-center gap-2">
               <h2 className="text-xl font-extrabold">{zoom.bucket.title}</h2>

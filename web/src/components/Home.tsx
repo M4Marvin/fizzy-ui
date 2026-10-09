@@ -97,8 +97,15 @@ export function Home({ onBoard }: { onBoard: (pid: number) => void }) {
     const onKey = (e: KeyboardEvent) => {
       const el = document.activeElement as HTMLElement | null;
       if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
-      if (e.key === "b" || e.key === "B") setBoardOpen(true);
-      if (e.key === "c" || e.key === "C") setCardOpen(true);
+      if (document.querySelector('[role="dialog"], [data-modal]')) return;
+      if (e.key === "b" || e.key === "B") {
+        e.preventDefault();
+        setBoardOpen(true);
+      }
+      if (e.key === "c" || e.key === "C") {
+        e.preventDefault();
+        setCardOpen(true);
+      }
     };
     const onBoard = () => setBoardOpen(true);
     const onCard = () => setCardOpen(true);

@@ -69,13 +69,12 @@ export function Shell({ title, actions, children }: { title: string; actions?: R
     const onKey = (e: KeyboardEvent) => {
       const el = document.activeElement as HTMLElement | null;
       const typing = el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
+      if (typing) return;
+      // Don't fire global shortcuts underneath an open dialog (card, add, menu).
+      if (document.querySelector('[role="dialog"]')) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "j") {
         e.preventDefault();
         setMenuOpen(true);
-        return;
-      }
-      if (typing) {
-        if (e.key === "Escape") el.blur();
         return;
       }
       const k = e.key.toLowerCase();
@@ -84,13 +83,23 @@ export function Shell({ title, actions, children }: { title: string; actions?: R
         setMenuOpen(true);
       } else if (k === "k") {
         e.preventDefault();
-        setSearchOpen((v) => !v);
-      } else if (k === "n") setNotifsOpen((v) => !v);
-      else if (k === "p" && !e.shiftKey) setPinsOpen((v) => !v);
+        if (!searchOpen) {
+          setQuery("");
+          setSearchOpen(true);
+        } else {
+          setSearchOpen(false);
+        }
+      } else if (k === "n" && !e.shiftKey) {
+        e.preventDefault();
+        setNotifsOpen((v) => !v);
+      } else if (k === "p" && !e.shiftKey) {
+        e.preventDefault();
+        setPinsOpen((v) => !v);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [searchOpen]);
 
   const hits = useMemo(() => {
     const q = query.toLowerCase().trim();
