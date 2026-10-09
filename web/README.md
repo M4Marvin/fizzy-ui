@@ -1,32 +1,27 @@
-# React + TypeScript + Vite
+# fizzy-ui-web
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React + TypeScript + Vite rewrite of the fizzy-ui client (Fizzy-style
+kanban on the Vikunja v2 REST API). The deployed vanilla client lives in
+`../public/`; this app is the in-progress replacement.
 
-Currently, two official plugins are available:
+## Dev
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```sh
+npm install
+npm run dev      # http://localhost:5173
+npm run build    # tsc -b && vite build
+npm run lint     # oxlint
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+The dev server proxies `/api/*` to the live Vikunja instance. Point it at
+another backend (e.g. a local mock) with `VITE_API_TARGET`:
+
+```sh
+VITE_API_TARGET=http://localhost:8788 npm run dev
+```
+
+## Layout
+
+- `src/components/` — screens (Home, Board, CardDialog, Shell, dialogs)
+- `src/components/ui/` — small primitives (button, input, dialog, …)
+- `src/lib/` — API client, React Query hooks, app store, formatting

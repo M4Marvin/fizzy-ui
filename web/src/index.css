@@ -1,8 +1,6 @@
 @import "tailwindcss";
 @import "@catppuccin/tailwindcss/mocha.css";
 
-@custom-variant dark (&:is(.dark *));
-
 :root {
   color-scheme: dark;
   --radius: 0.625rem;
