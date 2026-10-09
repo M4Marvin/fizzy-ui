@@ -1,5 +1,6 @@
+import { useMemo } from "react";
 import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type Bucket, type Task, type TaskComment, type TaskPatch } from "@/lib/api";
+import { api, type Bucket, type Project, type Task, type TaskComment, type TaskPatch } from "@/lib/api";
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -67,10 +68,43 @@ export const useTaskComments = (tid: number | null) =>
 export const useNotifications = (enabled: boolean) =>
   useQuery({ queryKey: qk.notifications, queryFn: ({ signal }) => api.notifications(signal), enabled });
 
+export interface WorkspaceTask extends Task {
+  project: string;
+  pid: number;
+}
+
+/**
+ * One shared per-project fan-out for Home, Golden, Added, Assigned and search.
+ * Callers derive their slice with `select`-style useMemo on `data`.
+ */
+export function useWorkspaceTasks(projects: Project[], enabled = true) {
+  const ids = useMemo(() => projects.map((p) => p.id).join(","), [projects]);
+  return useQuery({
+    queryKey: ["workspaceTasks", ids],
+    enabled: enabled && projects.length > 0,
+    staleTime: 30_000,
+    queryFn: async ({ signal }): Promise<WorkspaceTask[]> => {
+      const lists = await Promise.all(
+        projects.map(async (p) => {
+          try {
+            return (await api.projectTasks(p.id, signal)).map((t) => ({ ...t, project: p.title, pid: p.id }));
+          } catch {
+            return []; // one unreachable board shouldn't blank the whole view
+          }
+        })
+      );
+      return lists.flat();
+    },
+  });
+}
+
 function invalidateTask(qc: QueryClient, pid: number) {
   qc.invalidateQueries({ queryKey: qk.projectTasks(pid) });
   qc.invalidateQueries({ queryKey: ["bucketTasks", pid] });
   qc.invalidateQueries({ queryKey: ["buckets", pid] });
+  // Views built on the shared workspace fan-out need a refresh too; inactive
+  // queries are only marked stale, so this is free when no such view is open.
+  qc.invalidateQueries({ queryKey: ["workspaceTasks"] });
 }
 
 export function useUpdateTask(pid: number) {

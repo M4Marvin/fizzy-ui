@@ -1,7 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AppProvider, useApp } from "@/lib/store";
-import { api } from "@/lib/api";
-import { queryClient, useMe, useProjects } from "@/lib/queries";
+import { queryClient, useMe, useProjects, useWorkspaceTasks } from "@/lib/queries";
 import { Login } from "@/components/Login";
 import { Shell } from "@/components/Shell";
 import { AddedView, GoldenView, Home } from "@/components/Home";
@@ -23,23 +22,16 @@ function parseHash(): Route {
 
 function Assigned() {
   const { data: me } = useMe();
-  const { data: projects } = useProjects();
+  const { data: projects = [] } = useProjects();
   const { openCard } = useApp();
-  const [rows, setRows] = useState<{ id: number; title: string; project: string }[]>([]);
-  useEffect(() => {
-    (async () => {
-      if (!projects) return;
-      const out: typeof rows = [];
-      for (const p of projects) {
-        try {
-          (await api.projectTasks(p.id))
-            .filter((t) => !t.done && (t.assignees || []).some((a) => a.id === me?.id))
-            .forEach((t) => out.push({ id: t.id, title: t.title, project: p.title }));
-        } catch { /* skip */ }
-      }
-      setRows(out);
-    })();
-  }, [projects, me]);
+  const workspace = useWorkspaceTasks(projects, !!me);
+  const rows = useMemo(
+    () =>
+      (workspace.data ?? [])
+        .filter((t) => !t.done && (t.assignees || []).some((a) => a.id === me?.id))
+        .map((t) => ({ id: t.id, title: t.title, project: t.project })),
+    [workspace.data, me?.id]
+  );
   return (
     <div>
       <h2 className="mb-2 text-ctp-subtext0">Assigned to you</h2>

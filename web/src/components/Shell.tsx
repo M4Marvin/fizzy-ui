@@ -4,15 +4,10 @@ import * as Collapsible from "@radix-ui/react-collapsible";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { api, type Notification, type Task } from "@/lib/api";
+import type { Notification } from "@/lib/api";
 import { ago } from "@/lib/format";
 import { getPins, useApp, type Pin as PinnedTask } from "@/lib/store";
-import { useLabels, useNotifications, useProjects, useReadAllNotifications } from "@/lib/queries";
-
-interface Indexed extends Task {
-  project: string;
-  pid: number;
-}
+import { useLabels, useNotifications, useProjects, useReadAllNotifications, useWorkspaceTasks } from "@/lib/queries";
 
 function useCollapsedSections() {
   const [open, setOpen] = useState<Record<string, boolean>>(() => {
@@ -41,25 +36,11 @@ export function Shell({ title, actions, children }: { title: string; actions?: R
   const [pins, setPins] = useState<PinnedTask[]>(getPins());
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [index, setIndex] = useState<Indexed[]>([]);
+  const workspace = useWorkspaceTasks(projects, searchOpen);
   const [notifsOpen, setNotifsOpen] = useState(false);
   const { data: notifs = [] } = useNotifications(true);
   const readAll = useReadAllNotifications();
   const { open: sections, toggle: toggleSection } = useCollapsedSections();
-
-  useEffect(() => {
-    if (searchOpen && index.length === 0) {
-      (async () => {
-        const all: Indexed[] = [];
-        for (const p of projects) {
-          try {
-            (await api.projectTasks(p.id)).forEach((t) => all.push({ ...t, project: p.title, pid: p.id }));
-          } catch { /* skip */ }
-        }
-        setIndex(all);
-      })();
-    }
-  }, [searchOpen, projects, index.length]);
 
   useEffect(() => {
     if (pinsOpen) setPins(getPins());
@@ -116,8 +97,10 @@ export function Shell({ title, actions, children }: { title: string; actions?: R
   const hits = useMemo(() => {
     const q = query.toLowerCase().trim();
     if (!q) return [];
-    return index.filter((t) => (t.title + " " + (t.description || "")).toLowerCase().includes(q)).slice(0, 15);
-  }, [query, index]);
+    return (workspace.data ?? [])
+      .filter((t) => (t.title + " " + (t.description || "")).toLowerCase().includes(q))
+      .slice(0, 15);
+  }, [query, workspace.data]);
 
   const unread = notifs.filter((n) => !n.read);
   const f = menuFilter.toLowerCase();

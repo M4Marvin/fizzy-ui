@@ -1,9 +1,7 @@
-import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { api } from "@/lib/api";
+import { useEffect, useMemo, useState } from "react";
 import { ago } from "@/lib/format";
 import { useApp } from "@/lib/store";
-import { useMe, useProjects } from "@/lib/queries";
+import { useMe, useProjects, useWorkspaceTasks } from "@/lib/queries";
 import { AddBoardDialog, AddCardDialog } from "@/components/AddDialogs";
 import { GOLD_GRADIENT, GOLD_INK } from "@/lib/palette";
 
@@ -48,51 +46,40 @@ function ActivityColumn({ title, items }: { title: string; items: Item[] }) {
           </ul>
         </div>
       ))}
-      {items.length === 0 && <p className="text-sm text-ctp-overlay0">Nothing here.</p>}
+      {items.length === 0 && <p className="text-sm text-ctp-subtext0">Nothing here.</p>}
     </div>
   );
 }
 
 export function Home({ onBoard }: { onBoard: (pid: number) => void }) {
   const { data: projects = [] } = useProjects();
+  const workspace = useWorkspaceTasks(projects);
   const [boardOpen, setBoardOpen] = useState(false);
   const [cardOpen, setCardOpen] = useState(false);
 
-  const activityQuery = useQuery({
-    queryKey: ["home-activity", projects.map((p) => p.id)],
-    queryFn: async () => {
-      const counts: Record<number, number> = {};
-      const items: Item[] = [];
-      await Promise.all(
-        projects.map(async (p) => {
-          try {
-            const tasks = await api.projectTasks(p.id);
-            counts[p.id] = tasks.filter((t) => !t.done).length;
-            tasks.forEach((t) =>
-              items.push({
-                id: t.id,
-                title: t.title,
-                project: p.title,
-                pid: p.id,
-                updated: t.updated,
-                created: t.created,
-                done: t.done,
-                golden: t.is_favorite,
-              })
-            );
-          } catch { /* skip */ }
-        })
-      );
-      const day = (iso: string) => new Date(iso).toDateString() === new Date().toDateString();
-      return {
-        counts,
-        added: items.filter((t) => day(t.created)).sort((a, b) => +new Date(b.created) - +new Date(a.created)),
-        updated: items.filter((t) => day(t.updated) && !t.done).sort((a, b) => +new Date(b.updated) - +new Date(a.updated)),
-        done: items.filter((t) => t.done && day(t.updated)).sort((a, b) => +new Date(b.updated) - +new Date(a.updated)),
-      };
-    },
-    enabled: projects.length > 0,
-  });
+  const activity = useMemo(() => {
+    const items: Item[] = (workspace.data ?? []).map((t) => ({
+      id: t.id,
+      title: t.title,
+      project: t.project,
+      pid: t.pid,
+      updated: t.updated,
+      created: t.created,
+      done: t.done,
+      golden: t.is_favorite,
+    }));
+    const counts: Record<number, number> = {};
+    items.forEach((t) => {
+      if (!t.done) counts[t.pid] = (counts[t.pid] ?? 0) + 1;
+    });
+    const day = (iso: string) => new Date(iso).toDateString() === new Date().toDateString();
+    return {
+      counts,
+      added: items.filter((t) => day(t.created)).sort((a, b) => +new Date(b.created) - +new Date(a.created)),
+      updated: items.filter((t) => day(t.updated) && !t.done).sort((a, b) => +new Date(b.updated) - +new Date(a.updated)),
+      done: items.filter((t) => t.done && day(t.updated)).sort((a, b) => +new Date(b.updated) - +new Date(a.updated)),
+    };
+  }, [workspace.data]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -120,7 +107,7 @@ export function Home({ onBoard }: { onBoard: (pid: number) => void }) {
     };
   }, []);
 
-  const counts = activityQuery.data?.counts ?? {};
+  const counts = activity.counts;
 
   return (
     <div>
@@ -134,9 +121,9 @@ export function Home({ onBoard }: { onBoard: (pid: number) => void }) {
         {projects.length === 0 && <p className="text-ctp-subtext0">No boards yet. Hit B.</p>}
       </div>
       <div className="mt-6 grid gap-6 md:grid-cols-3">
-        <ActivityColumn title="Added today" items={activityQuery.data?.added ?? []} />
-        <ActivityColumn title="Updated today" items={activityQuery.data?.updated ?? []} />
-        <ActivityColumn title="Done today" items={activityQuery.data?.done ?? []} />
+        <ActivityColumn title="Added today" items={activity.added} />
+        <ActivityColumn title="Updated today" items={activity.updated} />
+        <ActivityColumn title="Done today" items={activity.done} />
       </div>
       <AddBoardDialog open={boardOpen} onOpenChange={setBoardOpen} onDone={onBoard} />
       <AddCardDialog open={cardOpen} onOpenChange={setCardOpen} onDone={onBoard} />
@@ -147,30 +134,19 @@ export function Home({ onBoard }: { onBoard: (pid: number) => void }) {
 export function GoldenView() {
   const { openCard } = useApp();
   const { data: projects = [] } = useProjects();
-  const q = useQuery({
-    queryKey: ["golden", projects.map((p) => p.id)],
-    queryFn: async () => {
-      const out: Item[] = [];
-      await Promise.all(
-        projects.map(async (p) => {
-          try {
-            (await api.projectTasks(p.id))
-              .filter((t) => t.is_favorite && !t.done)
-              .forEach((t) =>
-                out.push({ id: t.id, title: t.title, project: p.title, pid: p.id, updated: t.updated, created: t.created, done: t.done, golden: true })
-              );
-          } catch { /* skip */ }
-        })
-      );
-      return out.sort((a, b) => +new Date(b.updated) - +new Date(a.updated));
-    },
-    enabled: projects.length > 0,
-  });
+  const workspace = useWorkspaceTasks(projects);
+  const items = useMemo(
+    () =>
+      (workspace.data ?? [])
+        .filter((t) => t.is_favorite && !t.done)
+        .sort((a, b) => +new Date(b.updated) - +new Date(a.updated)),
+    [workspace.data]
+  );
   return (
     <div>
       <h2 className="mb-3 text-ctp-subtext0">🎫 Golden cards across every board</h2>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3">
-        {(q.data ?? []).map((t) => (
+        {items.map((t) => (
           <button
             key={t.id}
             onClick={() => openCard(t.id)}
@@ -183,7 +159,7 @@ export function GoldenView() {
           </button>
         ))}
       </div>
-      {(q.data ?? []).length === 0 && <p className="text-ctp-subtext0">No golden cards. Open a card and hit the 🎫 button.</p>}
+      {items.length === 0 && <p className="text-ctp-subtext0">No golden cards. Open a card and hit the 🎫 button.</p>}
     </div>
   );
 }
@@ -192,30 +168,20 @@ export function AddedView() {
   const { data: me } = useMe();
   const { openCard } = useApp();
   const { data: projects = [] } = useProjects();
-  const q = useQuery({
-    queryKey: ["added-by-me", me?.id, projects.map((p) => p.id)],
-    queryFn: async () => {
-      const out: Item[] = [];
-      await Promise.all(
-        projects.map(async (p) => {
-          try {
-            (await api.projectTasks(p.id))
-              .filter((t) => (t.created_by?.id ?? 0) === me?.id)
-              .forEach((t) =>
-                out.push({ id: t.id, title: t.title, project: p.title, pid: p.id, updated: t.updated, created: t.created, done: t.done, golden: t.is_favorite })
-              );
-          } catch { /* skip */ }
-        })
-      );
-      return out.sort((a, b) => +new Date(b.created) - +new Date(a.created)).slice(0, 60);
-    },
-    enabled: projects.length > 0 && !!me,
-  });
+  const workspace = useWorkspaceTasks(projects, !!me);
+  const items = useMemo(
+    () =>
+      (workspace.data ?? [])
+        .filter((t) => (t.created_by?.id ?? 0) === me?.id)
+        .sort((a, b) => +new Date(b.created) - +new Date(a.created))
+        .slice(0, 60),
+    [workspace.data, me?.id]
+  );
   return (
     <div>
       <h2 className="mb-3 text-ctp-subtext0">Added by you</h2>
       <ul className="grid gap-2">
-        {(q.data ?? []).map((t) => (
+        {items.map((t) => (
           <li key={t.id}>
             <button onClick={() => openCard(t.id)} className="block w-full rounded-lg border border-ctp-surface1 bg-ctp-mantle p-2 text-left transition-[border-color,transform] duration-150 ease-out active:scale-[0.99] hover:border-ctp-sapphire">
               <b>{t.project}</b> — {t.title} <span className="text-xs text-ctp-subtext0">· {ago(t.created)}{t.done ? " · done" : ""}</span>
@@ -223,7 +189,7 @@ export function AddedView() {
           </li>
         ))}
       </ul>
-      {(q.data ?? []).length === 0 && <p className="text-ctp-subtext0">Nothing added yet.</p>}
+      {items.length === 0 && <p className="text-ctp-subtext0">Nothing added yet.</p>}
     </div>
   );
 }
