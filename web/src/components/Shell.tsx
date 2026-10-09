@@ -140,22 +140,22 @@ export function Shell({ title, actions, children }: { title: string; actions?: R
 
   return (
     <div className="grid min-h-dvh grid-rows-[auto_1fr_auto]">
-      <header className="sticky top-0 z-20 grid grid-cols-[1fr_auto_1fr] items-center border-b border-ctp-surface1 bg-ctp-base/90 px-4 py-2 backdrop-blur">
+      <header className="sticky top-0 z-20 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-ctp-surface1 bg-ctp-base/90 px-4 py-2 backdrop-blur">
         <nav>
           <Button variant="outline" className="rounded-full font-bold" onClick={() => { setMenuFilter(""); setMenuOpen(true); }}>
             <span className="text-lg text-ctp-yellow">※</span> Fizzy <kbd>J</kbd>
           </Button>
         </nav>
-        <h1 className="text-center text-xl font-extrabold">{title}</h1>
+        <h1 className="truncate text-center text-xl font-extrabold">{title}</h1>
         <div className="flex justify-end gap-2">{actions}</div>
       </header>
 
-      <main className="mx-auto w-full max-w-[1500px] px-4 pb-24 pt-4 lg:px-8">{children}</main>
+      <main className="mx-auto w-full min-w-0 max-w-[1500px] px-4 pb-24 pt-4 lg:px-8">{children}</main>
 
-      <footer className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-[1fr_auto_1fr] items-end bg-ctp-crust px-4 pb-[calc(0.45rem+env(safe-area-inset-bottom))] pt-2 text-ctp-text">
+      <footer className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-2 bg-ctp-crust px-4 pb-[calc(0.45rem+env(safe-area-inset-bottom))] pt-2 text-ctp-text">
         <div className="relative" data-popover="pins">
-          <Button variant="secondary" className="bg-ctp-surface0" onClick={() => setPinsOpen((v) => !v)}>
-            <Pin /> Pinned <kbd>P</kbd> {pins.length > 0 && <span className="rounded-full bg-ctp-red px-2 text-xs text-ctp-crust">{pins.length}</span>}
+          <Button variant="secondary" aria-label="Pinned cards" className="bg-ctp-surface0" onClick={() => setPinsOpen((v) => !v)}>
+            <Pin /> <span className="hidden sm:inline">Pinned</span> <kbd className="hidden sm:inline">P</kbd> {pins.length > 0 && <span className="rounded-full bg-ctp-red px-2 text-xs text-ctp-crust">{pins.length}</span>}
           </Button>
           <div
             inert={!pinsOpen}
@@ -174,8 +174,8 @@ export function Shell({ title, actions, children }: { title: string; actions?: R
 
         <div className="relative flex justify-center" data-popover="search">
           {!searchOpen ? (
-            <Button variant="secondary" className="bg-ctp-surface0 px-6" onClick={() => { setQuery(""); setSearchOpen(true); }}>
-              <Search /> Search <kbd>K</kbd>
+            <Button variant="secondary" aria-label="Search cards" className="bg-ctp-surface0 px-6" onClick={() => { setQuery(""); setSearchOpen(true); }}>
+              <Search /> <span className="hidden sm:inline">Search</span> <kbd className="hidden sm:inline">K</kbd>
             </Button>
           ) : (
             <div>
@@ -188,6 +188,7 @@ export function Shell({ title, actions, children }: { title: string; actions?: R
                   if (e.key === "Enter" && hits[0]) { setSearchOpen(false); openCard(hits[0].id); }
                 }}
                 placeholder="Search cards…"
+                aria-label="Search cards"
                 className="w-[min(34rem,80vw)] bg-ctp-surface0"
               />
               {query.trim() && (
@@ -205,8 +206,8 @@ export function Shell({ title, actions, children }: { title: string; actions?: R
         </div>
 
         <div className="relative flex justify-end" data-popover="notifs">
-          <Button variant="secondary" className="bg-ctp-surface0" onClick={() => setNotifsOpen((v) => !v)}>
-            <Bell /> Notifications <kbd>N</kbd> {unread.length > 0 && <span className="rounded-full bg-ctp-red px-2 text-xs text-ctp-crust">{unread.length}</span>}
+          <Button variant="secondary" aria-label="Notifications" className="bg-ctp-surface0" onClick={() => setNotifsOpen((v) => !v)}>
+            <Bell /> <span className="hidden sm:inline">Notifications</span> <kbd className="hidden sm:inline">N</kbd> {unread.length > 0 && <span className="rounded-full bg-ctp-red px-2 text-xs text-ctp-crust">{unread.length}</span>}
           </Button>
           <div
             inert={!notifsOpen}

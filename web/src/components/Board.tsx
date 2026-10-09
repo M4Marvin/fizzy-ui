@@ -106,9 +106,9 @@ function CardView({ t, project, color, done, overlay }: { t: Task; project: stri
         )}
       </div>
       <h3 className={`mb-0.5 text-[0.95rem] font-semibold ${done ? "line-through" : ""}`}>
-        <a href="#" onClick={(e) => { e.preventDefault(); openCard(t.id); }} className="hover:text-ctp-sapphire">
+        <button type="button" onClick={() => openCard(t.id)} className="rounded text-left outline-none hover:text-ctp-sapphire focus-visible:ring-2 focus-visible:ring-ring">
           {t.is_favorite && "🎫 "}{t.title}
-        </a>
+        </button>
       </h3>
       <div className="flex flex-wrap items-center gap-2 text-xs text-ctp-subtext0">
         {creator && (
@@ -178,7 +178,7 @@ function ColumnSection(props: {
         {!bare && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button className="rounded-md px-1 text-ctp-subtext0 transition-colors duration-150 ease-out hover:bg-ctp-surface1 hover:text-ctp-text" title="Column options">
+              <button aria-label="Column options" className="rounded-md px-1 text-ctp-subtext0 outline-none transition-colors duration-150 ease-out hover:bg-ctp-surface1 hover:text-ctp-text focus-visible:ring-2 focus-visible:ring-ring" title="Column options">
                 <Ellipsis className="h-4 w-4" />
               </button>
             </DropdownMenuTrigger>
@@ -188,8 +188,10 @@ function ColumnSection(props: {
           </DropdownMenu>
         )}
         <button
-          className="m-0 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap rounded text-left text-[0.92rem] font-extrabold transition-[color,transform] duration-150 ease-out active:scale-[0.98]"
+          className="m-0 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap rounded text-left text-[0.92rem] font-extrabold outline-none transition-[color,transform] duration-150 ease-out active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring"
           style={{ writingMode: expanded ? undefined : "vertical-rl" }}
+          aria-expanded={expanded}
+          aria-label={expanded ? `Collapse ${title}` : `Open ${title}`}
           title={expanded ? "Collapse" : "Open"}
           onClick={onToggle}
         >
@@ -200,7 +202,7 @@ function ColumnSection(props: {
             {list.length > 99 ? "99+" : list.length}
           </span>
           {!bare && (
-            <button className="rounded-md px-1 text-ctp-subtext0 transition-colors duration-150 ease-out hover:bg-ctp-surface1 hover:text-ctp-text" title="Zoom into grid" onClick={onZoom}>
+            <button aria-label="Zoom into grid" className="rounded-md px-1 text-ctp-subtext0 outline-none transition-colors duration-150 ease-out hover:bg-ctp-surface1 hover:text-ctp-text focus-visible:ring-2 focus-visible:ring-ring" title="Zoom into grid" onClick={onZoom}>
               <Expand className="h-4 w-4" />
             </button>
           )}
@@ -364,9 +366,9 @@ export function Board({ pid, onTitle }: { pid: number; onTitle: (t: string) => v
   }, [placedQ.data, allTasksQ.data, filters, me, zones.maybe?.id]);
   const { byBucket, orphans, maybeUnique, doneList } = boardData;
 
-  if (!project) return <p>Unknown board.</p>;
+  if (!project) return <p role="alert">Unknown board.</p>;
   const pname = project.title;
-  if (kanban.isLoading || bucketsQ.isLoading || placedQ.isLoading) return <p className="text-ctp-subtext0">Loading…</p>;
+  if (kanban.isLoading || bucketsQ.isLoading || placedQ.isLoading) return <p role="status" className="text-ctp-subtext0">Loading…</p>;
   if (kanban.isError || !kanban.data) {
     return <p className="text-ctp-subtext0">No kanban view.</p>;
   }
@@ -437,6 +439,7 @@ export function Board({ pid, onTitle }: { pid: number; onTitle: (t: string) => v
         </Button>
         {boardLabels.length > 0 && (
           <select
+            aria-label="Filter by tag"
             className="h-8 rounded-md border border-ctp-surface1 bg-ctp-mantle px-2 text-sm"
             value={filters.labelId ?? ""}
             onChange={(e) => {
@@ -545,7 +548,7 @@ export function Board({ pid, onTitle }: { pid: number; onTitle: (t: string) => v
               onMenu={() => {}}
               onAddCard={() => {}}
             />
-            <button onClick={() => setColDialog({ mode: "create" })} title="Add column" className="self-start rounded-xl border border-dashed border-ctp-overlay0 px-3 py-2 text-xl text-ctp-subtext0 transition-[color,border-color,transform] duration-150 ease-out active:scale-[0.97] hover:border-ctp-overlay2 hover:text-ctp-text">
+            <button onClick={() => setColDialog({ mode: "create" })} aria-label="Add column" title="Add column" className="self-start rounded-xl border border-dashed border-ctp-overlay0 px-3 py-2 text-xl text-ctp-subtext0 outline-none transition-[color,border-color,transform] duration-150 ease-out active:scale-[0.97] hover:border-ctp-overlay2 hover:text-ctp-text focus-visible:ring-2 focus-visible:ring-ring">
               <Plus className="h-5 w-5" />
             </button>
           </div>
@@ -555,7 +558,7 @@ export function Board({ pid, onTitle }: { pid: number; onTitle: (t: string) => v
         </DragOverlay>
       </DndContext>
       {zoom && (
-        <div data-modal className={`fixed inset-0 z-40 overflow-auto bg-ctp-crust/80 p-6 ${zoomClosing ? "animate-fade-out" : "animate-fade-in"}`} onClick={closeZoom}>
+        <div data-modal role="dialog" aria-modal="true" aria-label={`${zoom.bucket.title} cards`} className={`fixed inset-0 z-40 overflow-auto bg-ctp-crust/80 p-6 ${zoomClosing ? "animate-fade-out" : "animate-fade-in"}`} onClick={closeZoom}>
           <div className={`mx-auto max-w-6xl ${zoomClosing ? "animate-pop-out" : "animate-pop-in"}`} onClick={(e) => e.stopPropagation()}>
             <div className="mb-3 flex items-center gap-2">
               <h2 className="text-xl font-extrabold">{zoom.bucket.title}</h2>
@@ -657,14 +660,16 @@ export function ColumnDialog({ pid, viewId, state, onClose }: {
             />
             <div className="flex flex-col gap-1.5">
               <span className="text-sm font-bold">Color</span>
-              <div className="flex flex-wrap gap-1.5">
+              <div role="radiogroup" aria-label="Column color" className="flex flex-wrap gap-1.5">
                 {PALETTE.map((c) => (
                   <button
                     key={c}
                     type="button"
                     onClick={() => setColor(c)}
                     title={colorName(c)}
-                    className={`h-7 w-7 rounded-full border-2 ${current === c ? "border-ctp-text" : "border-transparent"}`}
+                    aria-label={`Color ${colorName(c)}`}
+                    aria-pressed={current === c}
+                    className={`h-7 w-7 rounded-full border-2 outline-none focus-visible:ring-2 focus-visible:ring-ring ${current === c ? "border-ctp-text" : "border-transparent"}`}
                     style={{ background: c }}
                   />
                 ))}

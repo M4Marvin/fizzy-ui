@@ -114,7 +114,7 @@ export function Home({ onBoard }: { onBoard: (pid: number) => void }) {
       <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3">
         {projects.map((p) => (
           <button key={p.id} onClick={() => onBoard(p.id)} className="rounded-xl border border-ctp-surface1 bg-ctp-mantle p-4 text-left shadow-sm transition-[border-color,box-shadow,transform] duration-150 ease-out active:scale-[0.99] hover:border-ctp-sapphire">
-            <h2 className="mb-1 text-base font-bold">{p.title}</h2>
+            <div className="mb-1 text-base font-bold">{p.title}</div>
             <div className="text-sm text-ctp-subtext0">{counts[p.id] ?? "…"} open</div>
           </button>
         ))}

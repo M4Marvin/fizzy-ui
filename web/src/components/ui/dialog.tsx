@@ -36,6 +36,7 @@ const DialogContent = React.forwardRef<
         // Toasts float above the page; interacting with one is not a dismiss gesture.
         if (target?.closest?.("[data-toast-root]")) event.preventDefault();
       }}
+      aria-describedby={undefined}
       {...props}
     >
       {children}

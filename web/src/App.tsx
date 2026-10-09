@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { LayoutDashboard, Plus } from "lucide-react";
 import { AppProvider, useApp } from "@/lib/store";
 import { queryClient, useMe, useProjects, useWorkspaceTasks } from "@/lib/queries";
 import { Login } from "@/components/Login";
@@ -110,11 +111,17 @@ function Inner() {
       actions={
         route.name !== "board" ? (
           <>
-            <Button variant="outline" onClick={() => window.dispatchEvent(new Event("fizzy:add-card"))}>Add a card <kbd>C</kbd></Button>
-            <Button onClick={() => window.dispatchEvent(new Event("fizzy:add-board"))}>Add a board <kbd>B</kbd></Button>
+            <Button variant="outline" aria-label="Add a card" onClick={() => window.dispatchEvent(new Event("fizzy:add-card"))}>
+              <Plus /> <span className="hidden sm:inline">Add a card</span> <kbd className="hidden sm:inline">C</kbd>
+            </Button>
+            <Button aria-label="Add a board" onClick={() => window.dispatchEvent(new Event("fizzy:add-board"))}>
+              <LayoutDashboard /> <span className="hidden sm:inline">Add a board</span> <kbd className="hidden sm:inline">B</kbd>
+            </Button>
           </>
         ) : (
-          <Button variant="outline" onClick={() => window.dispatchEvent(new Event("fizzy:add-card"))}>Add a card <kbd>C</kbd></Button>
+          <Button variant="outline" aria-label="Add a card" onClick={() => window.dispatchEvent(new Event("fizzy:add-card"))}>
+            <Plus /> <span className="hidden sm:inline">Add a card</span> <kbd className="hidden sm:inline">C</kbd>
+          </Button>
         )
       }
     >

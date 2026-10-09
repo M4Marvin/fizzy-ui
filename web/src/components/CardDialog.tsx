@@ -266,6 +266,7 @@ export function CardDialog() {
                 size="icon"
                 variant="secondary"
                 title="Golden ticket (Shift+G)"
+                aria-label="Golden ticket (Shift+G)"
                 onClick={toggleGolden}
                 className={`h-11 w-11 rounded-2xl ${task.is_favorite ? "border-ctp-peach bg-gradient-to-br from-ctp-yellow via-ctp-peach to-ctp-pink text-ctp-crust shadow-[0_2px_12px_rgba(250,179,135,0.5)]" : ""}`}
               >
@@ -379,7 +380,7 @@ export function CardDialog() {
                     ))}
                   </ol>
                   <div className="mt-2 flex gap-2">
-                    <Input value={stepText} onChange={(e) => setStepText(e.target.value)} placeholder="Add a step…" className="bg-ctp-base" />
+                    <Input value={stepText} onChange={(e) => setStepText(e.target.value)} placeholder="Add a step…" aria-label="Add a step" className="bg-ctp-base" />
                     <Button
                       variant="secondary"
                       onClick={() => {
@@ -417,6 +418,7 @@ export function CardDialog() {
               <div className="mt-4">
                 <div className="mb-1.5 text-xs font-bold uppercase tracking-wider text-ctp-subtext0">Move to another board</div>
                 <select
+                  aria-label="Move to another board"
                   className="h-9 w-full rounded-lg border border-ctp-surface1 bg-ctp-base px-2 text-sm outline-none focus:border-ctp-sapphire"
                   value={movePid ?? ""}
                   onChange={(e) => setMovePid(e.target.value ? +e.target.value : null)}
@@ -475,6 +477,7 @@ export function CardDialog() {
                           onBlur={field.handleBlur}
                           onChange={(e) => field.handleChange(e.target.value)}
                           placeholder="Write a comment… (Ctrl+Enter to post)"
+                          aria-label="Write a comment"
                           rows={2}
                           className="bg-ctp-base"
                           onKeyDown={(e) => {
@@ -522,7 +525,7 @@ export function CardDialog() {
                     <labelForm.Field
                       name="name"
                       children={(field) => (
-                        <Input value={field.state.value} onBlur={field.handleBlur} onChange={(e) => field.handleChange(e.target.value)} placeholder="New tag" className="flex-1 bg-ctp-mantle" />
+                        <Input value={field.state.value} onBlur={field.handleBlur} onChange={(e) => field.handleChange(e.target.value)} placeholder="New tag" aria-label="New tag" className="flex-1 bg-ctp-mantle" />
                       )}
                     />
                     <Button variant="secondary">Add</Button>
