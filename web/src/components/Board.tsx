@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { api, type Bucket, type Task } from "@/lib/api";
 import { dueChip, initials, stepCount } from "@/lib/format";
+import { colorName, DONE_COLOR, GOLD_GRADIENT, GOLD_INK, MAYBE_COLOR, NOTNOW_COLOR, PALETTE } from "@/lib/palette";
 import { getBucketColors, setBucketColor, useApp } from "@/lib/store";
 import {
   useBucketMutations,
@@ -42,14 +43,10 @@ import {
 } from "@/lib/queries";
 import { AddCardDialog } from "@/components/AddDialogs";
 
-const PALETTE = ["#89b4fa", "#a6e3a1", "#f9e2af", "#cba6f7", "#f5c2e7", "#94e2d5", "#fab387", "#89dceb"];
-const DONE_COLOR = "#585b70";
-const NOTNOW_COLOR = "#6c7086";
-const MAYBE_COLOR = "#89b4fa";
 const STALLED_DAYS = 10;
 
 function tint(hex: string, pct: number) {
-  return `color-mix(in srgb, ${hex} ${pct}%, var(--color-ctp-base))`;
+  return `color-mix(in srgb, ${hex} ${pct}%, var(--tint-base))`;
 }
 
 export interface BoardSettings {
@@ -87,8 +84,8 @@ function CardView({ t, project, color, done, overlay }: { t: Task; project: stri
       className={`relative rounded-[10px] border border-ctp-surface1 bg-ctp-mantle p-2 shadow-sm ${t.is_favorite ? "border-ctp-peach shadow-[0_0_0_1px_var(--color-ctp-peach),0_4px_14px_rgba(250,179,135,0.45)]" : ""} ${done ? "opacity-75" : ""} ${overlay ? "rotate-2 shadow-2xl transition-transform duration-150 ease-out" : ""}`}
       style={{
         borderLeft: `6px solid ${color}`,
-        background: t.is_favorite ? "linear-gradient(135deg, #f9e2af, #fab387 60%, #f5c2e7)" : undefined,
-        color: t.is_favorite ? "#11111b" : undefined,
+        background: t.is_favorite ? GOLD_GRADIENT : undefined,
+        color: t.is_favorite ? GOLD_INK : undefined,
       }}
     >
       {done && (
@@ -97,7 +94,7 @@ function CardView({ t, project, color, done, overlay }: { t: Task; project: stri
         </span>
       )}
       <div className="mb-1 flex flex-wrap items-center gap-1.5">
-        <Badge style={{ background: color, color: "#11111b" }}>{project}</Badge>
+        <Badge style={{ background: color, color: GOLD_INK }}>{project}</Badge>
         {(t.labels || []).map((l) => (
           <span key={l.id} className="text-[0.7rem] font-bold uppercase text-ctp-subtext0">{l.title}</span>
         ))}
@@ -640,7 +637,7 @@ export function ColumnDialog({ pid, viewId, state, onClose }: {
                     key={c}
                     type="button"
                     onClick={() => setColor(c)}
-                    title={c}
+                    title={colorName(c)}
                     className={`h-7 w-7 rounded-full border-2 ${current === c ? "border-ctp-text" : "border-transparent"}`}
                     style={{ background: c }}
                   />

@@ -13,6 +13,8 @@
 :root {
   color-scheme: dark;
   --radius: 0.625rem;
+  /* Base colors are mixed against this; single knob for a future light mode. */
+  --tint-base: var(--color-ctp-base);
   --background: var(--color-ctp-base);
   --foreground: var(--color-ctp-text);
   --card: var(--color-ctp-mantle);
@@ -118,6 +120,24 @@
     padding: 0 0.4em;
     opacity: 0.7;
     margin-left: 0.4em;
+  }
+  ::selection {
+    background: var(--color-ctp-surface2);
+    color: var(--color-ctp-text);
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--color-ctp-surface1);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--color-ctp-surface2);
   }
 }
 

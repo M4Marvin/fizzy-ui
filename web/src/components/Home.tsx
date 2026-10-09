@@ -5,6 +5,7 @@ import { ago } from "@/lib/format";
 import { useApp } from "@/lib/store";
 import { useMe, useProjects } from "@/lib/queries";
 import { AddBoardDialog, AddCardDialog } from "@/components/AddDialogs";
+import { GOLD_GRADIENT, GOLD_INK } from "@/lib/palette";
 
 interface Item {
   id: number;
@@ -34,7 +35,7 @@ function ActivityColumn({ title, items }: { title: string; items: Item[] }) {
       <h2 className="mb-2 text-sm font-bold uppercase tracking-wider text-ctp-subtext0">{title} ({items.length})</h2>
       {[...byDay.entries()].map(([day, list]) => (
         <div key={day} className="mb-3">
-          <div className="mb-1 text-xs text-ctp-overlay0">{day}</div>
+          <div className="mb-1 text-xs text-ctp-subtext0">{day}</div>
           <ul className="grid gap-1.5">
             {list.map((t) => (
               <li key={`${t.pid}-${t.id}`}>
@@ -174,7 +175,7 @@ export function GoldenView() {
             key={t.id}
             onClick={() => openCard(t.id)}
             className="rounded-xl border border-ctp-peach p-3 text-left shadow-[0_0_0_1px_var(--color-ctp-peach)] transition-transform duration-150 ease-out active:scale-[0.99]"
-            style={{ background: "linear-gradient(135deg, #f9e2af, #fab387 60%, #f5c2e7)", color: "#11111b" }}
+            style={{ background: GOLD_GRADIENT, color: GOLD_INK }}
           >
             <div className="text-xs font-bold uppercase opacity-70">{t.project}</div>
             <div className="font-bold">{t.title}</div>

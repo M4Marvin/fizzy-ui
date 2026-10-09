@@ -19,6 +19,7 @@ import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field
 import { Input, Textarea } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import { dueChip, flipStep, initials, parseSteps, stripSteps } from "@/lib/format";
+import { GOLD_GRADIENT, GOLD_INK, PALETTE } from "@/lib/palette";
 import { getBucketColors, getPins, setPins, useApp } from "@/lib/store";
 import {
   queryClient,
@@ -50,7 +51,7 @@ const labelSchema = z.object({
   name: z.string().min(1, "Tag name is required.").max(100),
 });
 
-const PALETTE_FALLBACK = ["#89b4fa", "#a6e3a1", "#f9e2af", "#cba6f7", "#f5c2e7", "#94e2d5", "#fab387", "#89dceb"];
+const PALETTE_FALLBACK = PALETTE;
 
 export function CardDialog() {
   const { cardId, openCard, toast } = useApp();
@@ -81,12 +82,12 @@ export function CardDialog() {
     return null;
   }, [placement, task]);
   const accent = useMemo(() => {
-    if (task?.is_favorite) return "#f9e2af";
-    if (currentBid == null) return "#89b4fa";
+    if (task?.is_favorite) return "var(--color-ctp-yellow)";
+    if (currentBid == null) return "var(--color-ctp-blue)";
     const overrides = getBucketColors();
     if (overrides[currentBid]) return overrides[currentBid];
     const idx = (placement ?? []).findIndex((b) => b.id === currentBid);
-    return PALETTE_FALLBACK[idx] ?? "#89b4fa";
+    return PALETTE_FALLBACK[idx] ?? "var(--color-ctp-blue)";
   }, [currentBid, placement, task?.is_favorite]);
 
   useEffect(() => {
@@ -242,7 +243,7 @@ export function CardDialog() {
               className="h-1.5 w-full"
               style={{
                 background: task.is_favorite
-                  ? "linear-gradient(90deg, #f9e2af, #fab387 50%, #f5c2e7)"
+                  ? GOLD_GRADIENT
                   : `linear-gradient(90deg, transparent, ${accent} 30%, ${accent} 70%, transparent)`,
               }}
             />
@@ -265,7 +266,7 @@ export function CardDialog() {
             </div>
             <div className="min-w-0 py-5 pr-1">
               <div className="mb-2 flex flex-wrap items-center gap-1.5">
-                <Badge style={{ background: accent, color: "#11111b" }}>{project?.title}</Badge>
+                <Badge style={{ background: accent, color: GOLD_INK }}>{project?.title}</Badge>
                 {(task.labels || []).map((l) => (
                   <span key={l.id} className="rounded-full bg-ctp-surface1 px-2 py-0.5 text-[0.7rem] font-bold uppercase tracking-wide text-ctp-subtext1">#{l.title}</span>
                 ))}
@@ -404,7 +405,7 @@ export function CardDialog() {
                 </select>
                 {movePid !== null && <MoveList pid={movePid} vid={moveKanban.data?.id} currentBid={null} accent={accent} onMove={(bid) => movePid && moveToBoard(movePid, bid)} />}
               </div>
-              <div className="mt-3 text-xs text-ctp-overlay0">
+              <div className="mt-3 text-xs text-ctp-subtext0">
                 #{task.id} · updated {task.updated ? new Date(task.updated).toLocaleString() : ""} · {task.done ? "Done" : "Open"}
               </div>
               <div className="mt-4">
