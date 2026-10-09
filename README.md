@@ -7,6 +7,8 @@ experience on top of Vikunja's v2 REST API. Served by Caddy on
 ## Layout
 
 - `public/` — deployed static files (`index.html`, `app.css`, `js/*.js`)
+- `web/` — React + Vite rewrite of the client (in progress, not yet
+  deployed). `cd web && npm run dev`; see `web/README.md`.
 - `reference/` — shallow clone of `basecamp/fizzy`, used only as a UX
   reference during development. **Not deployed, not copied.** The CSS/JS here
   is original, clean-room work inspired by Fizzy's behavior.
