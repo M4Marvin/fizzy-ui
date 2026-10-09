@@ -69,13 +69,18 @@ export interface Notification {
   task_id?: number;
 }
 
+/** Fields the UI is allowed to patch on a task. */
+export type TaskPatch = Partial<
+  Pick<Task, "title" | "description" | "done" | "is_favorite" | "priority" | "project_id">
+> & { due_date?: string | null };
+
 const BASE = "/api/v2";
 const KEY = "fizzy-ui-token";
 
 let token = localStorage.getItem(KEY) || "";
 export const getToken = () => token;
 
-class ApiError extends Error {
+export class ApiError extends Error {
   code: number;
   constructor(message: string, code: number) {
     super(message);
@@ -83,7 +88,7 @@ class ApiError extends Error {
   }
 }
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function call<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const res = await fetch(BASE + path, {
     method,
     headers: {
@@ -91,25 +96,34 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
       ...(token ? { Authorization: "Bearer " + token } : {}),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
+    signal,
   });
   if (res.status === 401) {
     token = "";
     localStorage.removeItem(KEY);
+    window.dispatchEvent(new Event("fizzy:unauthorized"));
     throw new ApiError("unauthorized", 401);
   }
   if (res.status === 204) return null as T;
   const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
+  let data: { message?: string; title?: string } | null = null;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = null;
+    }
+  }
   if (!res.ok) throw new ApiError(data?.message || data?.title || `HTTP ${res.status}`, res.status);
   return data as T;
 }
 
-async function paged<T>(path: string): Promise<T[]> {
+async function paged<T>(path: string, signal?: AbortSignal): Promise<T[]> {
   const out: T[] = [];
   let page = 1;
   for (;;) {
     const sep = path.includes("?") ? "&" : "?";
-    const d = await call<{ items: T[]; total_pages: number }>("GET", `${path}${sep}per_page=100&page=${page}`);
+    const d = await call<{ items: T[]; total_pages: number }>("GET", `${path}${sep}per_page=100&page=${page}`, undefined, signal);
     out.push(...(d.items || []));
     if (page >= (d.total_pages || 1)) return out;
     page++;
@@ -131,18 +145,18 @@ export const api = {
     token = "";
     localStorage.removeItem(KEY);
   },
-  me: () => call<User>("GET", "/user"),
-  projects: () => paged<Project>("/projects"),
+  me: (signal?: AbortSignal) => call<User>("GET", "/user", undefined, signal),
+  projects: (signal?: AbortSignal) => paged<Project>("/projects", signal),
   createProject: (title: string) => call<Project>("POST", "/projects", { title }),
-  views: (pid: number) => paged<ProjectView>(`/projects/${pid}/views`),
-  async kanbanView(pid: number) {
-    return this.views(pid).then((vs) => vs.find((v) => v.view_kind === "kanban"));
+  views: (pid: number, signal?: AbortSignal) => paged<ProjectView>(`/projects/${pid}/views`, signal),
+  async kanbanView(pid: number, signal?: AbortSignal) {
+    return this.views(pid, signal).then((vs) => vs.find((v) => v.view_kind === "kanban"));
   },
-  updateView: (pid: number, vid: number, patch: object) =>
+  updateView: (pid: number, vid: number, patch: Partial<Pick<ProjectView, "default_bucket_id" | "done_bucket_id">>) =>
     call<ProjectView>("PATCH", `/projects/${pid}/views/${vid}`, patch),
-  buckets: (pid: number, vid: number) => paged<Bucket>(`/projects/${pid}/views/${vid}/buckets`),
-  bucketsWithTasks: (pid: number, vid: number) =>
-    paged<Bucket>(`/projects/${pid}/views/${vid}/buckets/tasks`),
+  buckets: (pid: number, vid: number, signal?: AbortSignal) => paged<Bucket>(`/projects/${pid}/views/${vid}/buckets`, signal),
+  bucketsWithTasks: (pid: number, vid: number, signal?: AbortSignal) =>
+    paged<Bucket>(`/projects/${pid}/views/${vid}/buckets/tasks`, signal),
   createBucket: (pid: number, vid: number, title: string) =>
     call<Bucket>("POST", `/projects/${pid}/views/${vid}/buckets`, { title }),
   updateBucket: (pid: number, vid: number, bid: number, patch: object) =>
@@ -151,15 +165,16 @@ export const api = {
     call<unknown>("DELETE", `/projects/${pid}/views/${vid}/buckets/${bid}`),
   placeTask: (pid: number, vid: number, bid: number, tid: number) =>
     call<unknown>("PUT", `/projects/${pid}/views/${vid}/buckets/${bid}/tasks`, { task_id: tid }),
-  projectTasks: (pid: number) => paged<Task>(`/projects/${pid}/tasks?sort_by[]=updated&order_by[]=desc`),
-  getTask: (tid: number) => call<Task>("GET", `/tasks/${tid}`),
-  createTask: (pid: number, t: object) => call<Task>("POST", `/projects/${pid}/tasks`, t),
-  updateTask: (tid: number, t: object) => call<Task>("PUT", `/tasks/${tid}`, t),
+  projectTasks: (pid: number, signal?: AbortSignal) =>
+    paged<Task>(`/projects/${pid}/tasks?sort_by[]=updated&order_by[]=desc`, signal),
+  getTask: (tid: number, signal?: AbortSignal) => call<Task>("GET", `/tasks/${tid}`, undefined, signal),
+  createTask: (pid: number, t: { title: string; description?: string }) => call<Task>("POST", `/projects/${pid}/tasks`, t),
+  updateTask: (tid: number, t: TaskPatch) => call<Task>("PUT", `/tasks/${tid}`, t),
   deleteTask: (tid: number) => call<unknown>("DELETE", `/tasks/${tid}`),
-  comments: (tid: number) => paged<TaskComment>(`/tasks/${tid}/comments`),
+  comments: (tid: number, signal?: AbortSignal) => paged<TaskComment>(`/tasks/${tid}/comments`, signal),
   addComment: (tid: number, text: string) =>
     call<TaskComment>("POST", `/tasks/${tid}/comments`, { comment: text }),
-  labels: () => paged<Label>("/labels"),
+  labels: (signal?: AbortSignal) => paged<Label>("/labels", signal),
   createLabel: (title: string) => call<Label>("POST", "/labels", { title }),
   setTaskLabels: (tid: number, ids: number[]) =>
     call<unknown>("PUT", `/tasks/${tid}/labels/bulk`, { label_ids: ids }),
@@ -171,6 +186,6 @@ export const api = {
     on
       ? call<unknown>("POST", `/subscriptions/task/${tid}`, {})
       : call<unknown>("DELETE", `/subscriptions/task/${tid}`),
-  notifications: () => paged<Notification>("/notifications"),
+  notifications: (signal?: AbortSignal) => paged<Notification>("/notifications", signal),
   readAllNotifications: () => call<unknown>("POST", "/notifications", {}),
 };

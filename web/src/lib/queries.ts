@@ -1,9 +1,14 @@
 import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "@/lib/api";
+import { api, type Bucket, type Task, type TaskComment, type TaskPatch } from "@/lib/api";
 
 export const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { staleTime: 15_000, retry: 1, refetchOnWindowFocus: false },
+    queries: {
+      staleTime: 15_000,
+      retry: 1,
+      refetchOnWindowFocus: true,
+      refetchOnReconnect: true,
+    },
   },
 });
 
@@ -12,6 +17,7 @@ export const qk = {
   projects: ["projects"] as const,
   labels: ["labels"] as const,
   views: (pid: number) => ["views", pid] as const,
+  kanbanView: (pid: number) => ["kanbanView", pid] as const,
   buckets: (pid: number, vid: number) => ["buckets", pid, vid] as const,
   bucketTasks: (pid: number, vid: number) => ["bucketTasks", pid, vid] as const,
   projectTasks: (pid: number) => ["projectTasks", pid] as const,
@@ -20,61 +26,69 @@ export const qk = {
   notifications: ["notifications"] as const,
 };
 
-export const useMe = () => useQuery({ queryKey: qk.me, queryFn: api.me });
-export const useProjects = () => useQuery({ queryKey: qk.projects, queryFn: api.projects });
-export const useLabels = () => useQuery({ queryKey: qk.labels, queryFn: api.labels });
+export const useMe = () => useQuery({ queryKey: qk.me, queryFn: ({ signal }) => api.me(signal) });
+export const useProjects = () => useQuery({ queryKey: qk.projects, queryFn: ({ signal }) => api.projects(signal) });
+export const useLabels = () => useQuery({ queryKey: qk.labels, queryFn: ({ signal }) => api.labels(signal) });
 export const useViews = (pid: number) =>
-  useQuery({ queryKey: qk.views(pid), queryFn: () => api.views(pid) });
+  useQuery({ queryKey: qk.views(pid), queryFn: ({ signal }) => api.views(pid, signal) });
 export const useKanbanView = (pid: number) =>
   useQuery({
-    queryKey: [...qk.views(pid), "kanban"],
-    queryFn: () => api.kanbanView(pid),
+    queryKey: qk.kanbanView(pid),
+    queryFn: ({ signal }) => api.kanbanView(pid, signal),
     enabled: pid > 0,
+    staleTime: 5 * 60_000,
   });
 export const useBuckets = (pid: number, vid: number | undefined) =>
   useQuery({
     queryKey: qk.buckets(pid, vid ?? 0),
-    queryFn: () => api.buckets(pid, vid!),
+    queryFn: ({ signal }) => api.buckets(pid, vid!, signal),
     enabled: vid !== undefined,
   });
 export const useBucketTasks = (pid: number, vid: number | undefined) =>
   useQuery({
     queryKey: qk.bucketTasks(pid, vid ?? 0),
-    queryFn: () => api.bucketsWithTasks(pid, vid!),
+    queryFn: ({ signal }) => api.bucketsWithTasks(pid, vid!, signal),
     enabled: vid !== undefined,
   });
 export const useProjectTasks = (pid: number | undefined) =>
   useQuery({
     queryKey: qk.projectTasks(pid ?? 0),
-    queryFn: () => api.projectTasks(pid!),
+    queryFn: ({ signal }) => api.projectTasks(pid!, signal),
     enabled: pid !== undefined,
   });
 export const useTask = (tid: number | null) =>
-  useQuery({ queryKey: qk.task(tid ?? 0), queryFn: () => api.getTask(tid!), enabled: tid !== null });
+  useQuery({ queryKey: qk.task(tid ?? 0), queryFn: ({ signal }) => api.getTask(tid!, signal), enabled: tid !== null });
 export const useTaskComments = (tid: number | null) =>
   useQuery({
     queryKey: qk.comments(tid ?? 0),
-    queryFn: () => api.comments(tid!),
+    queryFn: ({ signal }) => api.comments(tid!, signal),
     enabled: tid !== null,
   });
 export const useNotifications = (enabled: boolean) =>
-  useQuery({ queryKey: qk.notifications, queryFn: api.notifications, enabled });
+  useQuery({ queryKey: qk.notifications, queryFn: ({ signal }) => api.notifications(signal), enabled });
 
-function invalidateTask(qc: QueryClient, pid: number, vid?: number) {
+function invalidateTask(qc: QueryClient, pid: number) {
   qc.invalidateQueries({ queryKey: qk.projectTasks(pid) });
-  if (vid !== undefined) {
-    qc.invalidateQueries({ queryKey: qk.bucketTasks(pid, vid) });
-    qc.invalidateQueries({ queryKey: qk.buckets(pid, vid) });
-  }
+  qc.invalidateQueries({ queryKey: ["bucketTasks", pid] });
+  qc.invalidateQueries({ queryKey: ["buckets", pid] });
 }
 
-export function useUpdateTask(pid: number, vid?: number) {
+export function useUpdateTask(pid: number) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ tid, patch }: { tid: number; patch: object }) => api.updateTask(tid, patch),
+    mutationFn: ({ tid, patch }: { tid: number; patch: TaskPatch }) => api.updateTask(tid, patch),
+    onMutate: async ({ tid, patch }) => {
+      await qc.cancelQueries({ queryKey: qk.task(tid) });
+      const prev = qc.getQueryData<Task>(qk.task(tid));
+      if (prev) qc.setQueryData(qk.task(tid), { ...prev, ...patch });
+      return { tid, prev };
+    },
+    onError: (_err, _vars, ctx) => {
+      if (ctx?.prev) qc.setQueryData(qk.task(ctx.tid), ctx.prev);
+    },
     onSuccess: (t) => {
       qc.setQueryData(qk.task(t.id), t);
-      invalidateTask(qc, pid, vid);
+      invalidateTask(qc, pid);
     },
   });
 }
@@ -83,23 +97,40 @@ export function usePlaceTask(pid: number, vid: number) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ tid, bid }: { tid: number; bid: number }) => api.placeTask(pid, vid, bid, tid),
-    onSuccess: () => invalidateTask(qc, pid, vid),
+    onMutate: async ({ tid, bid }) => {
+      await qc.cancelQueries({ queryKey: qk.bucketTasks(pid, vid) });
+      const prev = qc.getQueryData<Bucket[]>(qk.bucketTasks(pid, vid));
+      if (prev) {
+        let moved: Task | undefined;
+        for (const b of prev) {
+          moved = (b.tasks || []).find((t) => t.id === tid);
+          if (moved) break;
+        }
+        qc.setQueryData(
+          qk.bucketTasks(pid, vid),
+          prev.map((b) => ({
+            ...b,
+            tasks:
+              b.id === bid
+                ? [...(b.tasks || []).filter((t) => t.id !== tid), ...(moved ? [{ ...moved, done: false }] : [])]
+                : (b.tasks || []).filter((t) => t.id !== tid),
+          }))
+        );
+      }
+      return { prev };
+    },
+    onError: (_err, _vars, ctx) => {
+      if (ctx?.prev !== undefined) qc.setQueryData(qk.bucketTasks(pid, vid), ctx.prev);
+    },
+    onSettled: () => invalidateTask(qc, pid),
   });
 }
 
-export function useCreateTask(pid: number, vid?: number) {
+export function useCreateTask(pid: number) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (t: object) => api.createTask(pid, t),
-    onSuccess: () => invalidateTask(qc, pid, vid),
-  });
-}
-
-export function useDeleteTask(pid: number, vid?: number) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (tid: number) => api.deleteTask(tid),
-    onSuccess: () => invalidateTask(qc, pid, vid),
+    mutationFn: (t: { title: string; description?: string }) => api.createTask(pid, t),
+    onSuccess: () => invalidateTask(qc, pid),
   });
 }
 
@@ -107,8 +138,24 @@ export function useAddComment(tid: number) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (text: string) => api.addComment(tid, text),
+    onMutate: async (text) => {
+      await qc.cancelQueries({ queryKey: qk.comments(tid) });
+      const prev = qc.getQueryData<TaskComment[]>(qk.comments(tid));
+      const optimistic: TaskComment = {
+        id: -Date.now(),
+        comment: text,
+        created: new Date().toISOString(),
+        author: { id: 0, username: "you", name: "You" },
+      };
+      qc.setQueryData<TaskComment[]>(qk.comments(tid), (old) => [...(old ?? []), optimistic]);
+      return { prev };
+    },
+    onError: (_err, _vars, ctx) => {
+      if (ctx?.prev !== undefined) qc.setQueryData(qk.comments(tid), ctx.prev);
+    },
     onSuccess: (c) => {
-      qc.setQueryData(qk.comments(tid), (old: unknown) => [...((old as typeof c[]) ?? []), c]);
+      // Drop optimistic entries (negative ids) and use the server copy.
+      qc.setQueryData<TaskComment[]>(qk.comments(tid), (old) => [...(old ?? []).filter((x) => x.id > 0), c]);
     },
   });
 }
@@ -117,7 +164,10 @@ export function useSetLabels(tid: number) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (ids: number[]) => api.setTaskLabels(tid, ids).then(() => api.getTask(tid)),
-    onSuccess: (t) => qc.setQueryData(qk.task(tid), t),
+    onSuccess: (t) => {
+      qc.setQueryData(qk.task(tid), t);
+      invalidateTask(qc, t.project_id);
+    },
   });
 }
 

@@ -251,7 +251,7 @@ export function Board({ pid, onTitle }: { pid: number; onTitle: (t: string) => v
   const [filters, setFilters] = useState<Filters>({ text: "", golden: false, mine: false, labelId: labelFilter });
   const [activeTask, setActiveTask] = useState<Task | null>(null);
   const place = usePlaceTask(pid, vid ?? 0);
-  const updateTask = useUpdateTask(pid, vid ?? 0);
+  const updateTask = useUpdateTask(pid);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),

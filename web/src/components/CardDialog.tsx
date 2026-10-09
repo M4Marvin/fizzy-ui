@@ -64,7 +64,7 @@ export function CardDialog() {
   const project = projects.find((p) => p.id === task?.project_id);
   const kanban = useKanbanView(task?.project_id ?? 0);
   const vid = kanban.data?.id;
-  const update = useUpdateTask(task?.project_id ?? 0, vid);
+  const update = useUpdateTask(task?.project_id ?? 0);
   const place = usePlaceTask(task?.project_id ?? 0, vid ?? 0);
   const addComment = useAddComment(cardId ?? 0);
   const setLabels = useSetLabels(cardId ?? 0);

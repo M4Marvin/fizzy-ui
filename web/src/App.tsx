@@ -73,6 +73,14 @@ function Inner() {
   }, []);
 
   useEffect(() => {
+    const onUnauthorized = () => {
+      queryClient.invalidateQueries({ queryKey: ["me"] });
+    };
+    window.addEventListener("fizzy:unauthorized", onUnauthorized);
+    return () => window.removeEventListener("fizzy:unauthorized", onUnauthorized);
+  }, []);
+
+  useEffect(() => {
     if (!cardId) return;
     const onKey = (e: KeyboardEvent) => {
       const el = document.activeElement as HTMLElement | null;

@@ -4,7 +4,7 @@ import * as z from "zod";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 
 const loginSchema = z.object({
   username: z.string().min(1, "Username is required."),
@@ -24,7 +24,7 @@ export function Login({ onDone }: { onDone: () => void }) {
         onDone();
       } catch (err) {
         setSubmitError(
-          err instanceof Error && (err as { code?: number }).code === 401
+          err instanceof ApiError && err.code === 401
             ? "Wrong username or password."
             : err instanceof Error ? err.message : "Login failed"
         );
