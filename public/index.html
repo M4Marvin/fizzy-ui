@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Fizzy-like — todo.m4marvin.com</title>
+<link rel="stylesheet" href="/app.css?v=6">
+</head>
+<body>
+<div id="app">
+  <header class="header" id="header" hidden>
+    <nav class="nav">
+      <button class="nav-trigger" id="menu-trigger" title="Menu">
+        <span class="nav-logo">※</span><span class="nav-name">Fizzy</span><kbd>J</kbd>
+      </button>
+      <dialog class="menu-dialog" id="menu-dialog">
+        <div class="menu-search"><input id="menu-filter" type="search" placeholder="Jump to…" autocomplete="off"></div>
+        <div class="menu-hotkeys">
+          <button data-go="home">Home<kbd>1</kbd></button>
+          <button data-go="assigned">Assigned<kbd>2</kbd></button>
+          <button data-go="added">Added<kbd>3</kbd></button>
+        </div>
+        <div id="menu-lists"></div>
+        <div class="menu-footer">kanban, as it should be · backed by Vikunja</div>
+      </dialog>
+    </nav>
+    <h1 class="header-title" id="header-title">Home</h1>
+    <div class="header-actions" id="header-actions"></div>
+  </header>
+
+  <main id="main"></main>
+
+  <footer class="bar" id="bar" hidden>
+    <section class="tray tray-pins" id="pins-tray">
+      <div class="tray-dialog" id="pins-dialog" hidden></div>
+      <button class="tray-toggle" id="pins-toggle">Pinned <kbd>P</kbd> <span class="count" id="pins-count"></span></button>
+    </section>
+    <div class="bar-center">
+      <button class="bar-search-btn" id="search-open">Search <kbd>K</kbd></button>
+      <div class="bar-search-input" id="search-box" hidden>
+        <input id="search-input" type="search" placeholder="Search cards…" autocomplete="off">
+        <div class="search-results" id="search-results" hidden></div>
+      </div>
+    </div>
+    <section class="tray tray-notifs" id="notifs-tray">
+      <div class="tray-dialog" id="notifs-dialog" hidden></div>
+      <button class="tray-toggle" id="notifs-toggle">Notifications <kbd>N</kbd> <span class="count" id="notifs-count"></span></button>
+    </section>
+  </footer>
+
+  <dialog class="card-dialog" id="card-dialog"><div id="card-body"></div></dialog>
+  <dialog class="form-dialog" id="form-dialog"><div id="form-body"></div></dialog>
+  <div class="toast" id="toast" hidden></div>
+</div>
+<script src="/js/api.js?v=6"></script>
+<script src="/js/shell.js?v=6"></script>
+<script src="/js/board.js?v=6"></script>
+<script src="/js/card.js?v=6"></script>
+<script src="/js/app.js?v=6"></script>
+</body>
+</html>

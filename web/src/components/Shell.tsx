@@ -1,0 +1,279 @@
+import { useEffect, useMemo, useState } from "react";
+import { Bell, ChevronDown, Home, Pin, Search, User, Plus } from "lucide-react";
+import * as Collapsible from "@radix-ui/react-collapsible";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { api, type Notification, type Task } from "@/lib/api";
+import { ago } from "@/lib/format";
+import { getPins, useApp, type Pin as PinnedTask } from "@/lib/store";
+import { useLabels, useNotifications, useProjects, useReadAllNotifications } from "@/lib/queries";
+
+interface Indexed extends Task {
+  project: string;
+  pid: number;
+}
+
+function useCollapsedSections() {
+  const [open, setOpen] = useState<Record<string, boolean>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem("fizzy-ui-menu-sections") || '{"views":true,"boards":true,"tags":true}');
+    } catch {
+      return { views: true, boards: true, tags: true };
+    }
+  });
+  const toggle = (k: string) =>
+    setOpen((o) => {
+      const n = { ...o, [k]: !o[k] };
+      localStorage.setItem("fizzy-ui-menu-sections", JSON.stringify(n));
+      return n;
+    });
+  return { open, toggle };
+}
+
+export function Shell({ title, actions, children }: { title: string; actions?: React.ReactNode; children: React.ReactNode }) {
+  const { openCard, toast } = useApp();
+  const { data: projects = [] } = useProjects();
+  const { data: labels = [] } = useLabels();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuFilter, setMenuFilter] = useState("");
+  const [pinsOpen, setPinsOpen] = useState(false);
+  const [pins, setPins] = useState<PinnedTask[]>(getPins());
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [index, setIndex] = useState<Indexed[]>([]);
+  const [notifsOpen, setNotifsOpen] = useState(false);
+  const { data: notifs = [] } = useNotifications(notifsOpen);
+  const readAll = useReadAllNotifications();
+  const { open: sections, toggle: toggleSection } = useCollapsedSections();
+
+  useEffect(() => {
+    if (searchOpen && index.length === 0) {
+      (async () => {
+        const all: Indexed[] = [];
+        for (const p of projects) {
+          try {
+            (await api.projectTasks(p.id)).forEach((t) => all.push({ ...t, project: p.title, pid: p.id }));
+          } catch { /* skip */ }
+        }
+        setIndex(all);
+      })();
+    }
+  }, [searchOpen, projects, index.length]);
+
+  useEffect(() => {
+    if (pinsOpen) setPins(getPins());
+  }, [pinsOpen]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = document.activeElement as HTMLElement | null;
+      const typing = el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "j") {
+        e.preventDefault();
+        setMenuOpen(true);
+        return;
+      }
+      if (typing) {
+        if (e.key === "Escape") el.blur();
+        return;
+      }
+      const k = e.key.toLowerCase();
+      if (k === "j") {
+        e.preventDefault();
+        setMenuOpen(true);
+      } else if (k === "k") {
+        e.preventDefault();
+        setSearchOpen((v) => !v);
+      } else if (k === "n") setNotifsOpen((v) => !v);
+      else if (k === "p" && !e.shiftKey) setPinsOpen((v) => !v);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const hits = useMemo(() => {
+    const q = query.toLowerCase().trim();
+    if (!q) return [];
+    return index.filter((t) => (t.title + " " + (t.description || "")).toLowerCase().includes(q)).slice(0, 15);
+  }, [query, index]);
+
+  const unread = notifs.filter((n) => !n.read);
+  const f = menuFilter.toLowerCase();
+  const boards = projects.filter((p) => p.title.toLowerCase().includes(f));
+  const tags = labels.filter((l) => l.title.toLowerCase().includes(f));
+  const views: { label: string; hash: string; icon: string }[] = [
+    { label: "Golden cards", hash: "#/golden", icon: "🎫" },
+    { label: "Assigned to me", hash: "#/assigned", icon: "🙋" },
+    { label: "Added by me", hash: "#/added", icon: "➕" },
+  ].filter((v) => v.label.toLowerCase().includes(f));
+
+  function hi(text: string, q: string): React.ReactNode {
+    const query = q.toLowerCase().trim();
+    if (!query) return text;
+    const i = text.toLowerCase().indexOf(query);
+    if (i < 0) return text;
+    return (
+      <>
+        {text.slice(0, i)}
+        <mark className="rounded bg-ctp-yellow px-0.5 text-ctp-crust">{text.slice(i, i + query.length)}</mark>
+        {text.slice(i + query.length)}
+      </>
+    );
+  }
+
+  const section = (key: string, heading: string, body: React.ReactNode) => (
+    <Collapsible.Root open={!!sections[key]} onOpenChange={() => toggleSection(key)}>
+      <Collapsible.Trigger className="flex w-full items-center gap-1.5 rounded-md px-1 py-1.5 text-xs font-bold uppercase tracking-wider text-ctp-subtext0 hover:bg-ctp-surface0 hover:text-ctp-text">
+        <ChevronDown className={`h-4 w-4 transition-transform ${sections[key] ? "" : "-rotate-90"}`} />
+        {heading}
+      </Collapsible.Trigger>
+      <Collapsible.Content>
+        <ul>{body}</ul>
+      </Collapsible.Content>
+    </Collapsible.Root>
+  );
+
+  return (
+    <div className="grid min-h-dvh grid-rows-[auto_1fr_auto]">
+      <header className="sticky top-0 z-20 grid grid-cols-[1fr_auto_1fr] items-center border-b border-ctp-surface1 bg-ctp-base/90 px-4 py-2 backdrop-blur">
+        <nav>
+          <Button variant="outline" className="rounded-full font-bold" onClick={() => { setMenuFilter(""); setMenuOpen(true); }}>
+            <span className="text-lg text-ctp-yellow">※</span> Fizzy <kbd>J</kbd>
+          </Button>
+        </nav>
+        <h1 className="text-center text-xl font-extrabold">{title}</h1>
+        <div className="flex justify-end gap-2">{actions}</div>
+      </header>
+
+      <main className="mx-auto w-full max-w-[1500px] px-4 pb-24 pt-4 lg:px-8">{children}</main>
+
+      <footer className="fixed inset-x-0 bottom-0 z-50 grid grid-cols-[1fr_auto_1fr] items-end bg-ctp-crust px-4 pb-[calc(0.45rem+env(safe-area-inset-bottom))] pt-2 text-ctp-text">
+        <div className="relative">
+          <Button variant="secondary" className="bg-ctp-surface0" onClick={() => setPinsOpen((v) => !v)}>
+            <Pin /> Pinned <kbd>P</kbd> {pins.length > 0 && <span className="rounded-full bg-ctp-red px-2 text-xs text-ctp-crust">{pins.length}</span>}
+          </Button>
+          {pinsOpen && (
+            <div className="absolute bottom-full left-0 mb-2 max-h-[55dvh] w-[min(24rem,90vw)] overflow-auto rounded-xl border border-ctp-surface1 bg-ctp-mantle p-2 shadow-2xl">
+              {pins.length === 0 && <div className="p-2 text-sm text-ctp-subtext0">No pinned cards. Open a card and pin it.</div>}
+              {pins.map((p) => (
+                <button key={p.id} className="block w-full rounded-lg border-b border-ctp-surface1 p-2 text-left hover:bg-ctp-surface0" onClick={() => { setPinsOpen(false); openCard(p.id); }}>
+                  <div>{p.title}</div>
+                  <div className="text-xs text-ctp-subtext0">#{p.id} · {p.project}</div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="relative flex justify-center">
+          {!searchOpen ? (
+            <Button variant="secondary" className="bg-ctp-surface0 px-6" onClick={() => { setQuery(""); setSearchOpen(true); }}>
+              <Search /> Search <kbd>K</kbd>
+            </Button>
+          ) : (
+            <div>
+              <Input
+                autoFocus
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") setSearchOpen(false);
+                  if (e.key === "Enter" && hits[0]) { setSearchOpen(false); openCard(hits[0].id); }
+                }}
+                placeholder="Search cards…"
+                className="w-[min(34rem,80vw)] bg-ctp-surface0"
+              />
+              {query.trim() && (
+                <div className="absolute bottom-full left-1/2 mb-2 max-h-[50dvh] w-[min(34rem,90vw)] -translate-x-1/2 overflow-auto rounded-xl border border-ctp-surface1 bg-ctp-mantle shadow-2xl">
+                  {hits.length === 0 && <div className="p-3 text-sm text-ctp-subtext0">No matches</div>}
+                  {hits.map((t) => (
+                    <button key={t.id} className="block w-full border-b border-ctp-surface1 p-2 text-left hover:bg-ctp-surface0" onClick={() => { setSearchOpen(false); openCard(t.id); }}>
+                      <b>#{t.id}</b> {hi(t.title, query)} <span className="text-ctp-subtext0">· {t.project}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="relative flex justify-end">
+          <Button variant="secondary" className="bg-ctp-surface0" onClick={() => setNotifsOpen((v) => !v)}>
+            <Bell /> Notifications <kbd>N</kbd> {unread.length > 0 && <span className="rounded-full bg-ctp-red px-2 text-xs text-ctp-crust">{unread.length}</span>}
+          </Button>
+          {notifsOpen && (
+            <div className="absolute bottom-full right-0 mb-2 max-h-[55dvh] w-[min(24rem,90vw)] overflow-auto rounded-xl border border-ctp-surface1 bg-ctp-mantle p-2 shadow-2xl">
+              {unread.length > 0 && (
+                <button className="block w-full rounded-lg p-2 text-left hover:bg-ctp-surface0" onClick={() => readAll.mutate(undefined, { onError: () => toast("Failed") })}>
+                  <div>Mark all read</div>
+                </button>
+              )}
+              {notifs.slice(0, 20).map((n: Notification) => (
+                <button key={n.id} className="block w-full rounded-lg border-b border-ctp-surface1 p-2 text-left hover:bg-ctp-surface0" onClick={() => n.task_id && (setNotifsOpen(false), openCard(n.task_id))}>
+                  <div>{n.title || "Notification"}</div>
+                  <div className="text-xs text-ctp-subtext0">{n.message} · {ago(n.created)}</div>
+                </button>
+              ))}
+              {notifs.length === 0 && <div className="p-2 text-sm text-ctp-subtext0">All caught up.</div>}
+            </div>
+          )}
+        </div>
+      </footer>
+
+      <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
+        <DialogContent className="max-w-lg p-0">
+          <div className="border-b border-ctp-surface1 p-3">
+            <Input autoFocus placeholder="Jump to…" value={menuFilter} onChange={(e) => setMenuFilter(e.target.value)} />
+          </div>
+          <div className="grid grid-cols-3 gap-2 p-3">
+            <Button variant="secondary" onClick={() => { setMenuOpen(false); location.hash = "#/"; }}><Home /> Home <kbd>1</kbd></Button>
+            <Button variant="secondary" onClick={() => { setMenuOpen(false); location.hash = "#/assigned"; }}><User /> Assigned <kbd>2</kbd></Button>
+            <Button variant="secondary" onClick={() => { setMenuOpen(false); location.hash = "#/added"; }}><Plus /> Added <kbd>3</kbd></Button>
+          </div>
+          <div className="max-h-[40dvh] overflow-auto px-3 pb-3">
+            {section("views", "Views", (
+              <>
+                {views.map((v) => (
+                  <li key={v.hash}>
+                    <button className="flex w-full items-center gap-2 rounded-md p-2 text-left hover:bg-ctp-surface0" onClick={() => { setMenuOpen(false); location.hash = v.hash; }}>
+                      {v.icon} {v.label}
+                    </button>
+                  </li>
+                ))}
+                {views.length === 0 && <li className="p-2 text-sm text-ctp-subtext0">No matches</li>}
+              </>
+            ))}
+            {section("boards", "Boards", (
+              <>
+                {boards.map((p) => (
+                  <li key={p.id}>
+                    <button className="flex w-full items-center gap-2 rounded-md p-2 text-left hover:bg-ctp-surface0" onClick={() => { setMenuOpen(false); location.hash = `#/board/${p.id}` }}>
+                      📋 {p.title}
+                    </button>
+                  </li>
+                ))}
+                {boards.length === 0 && <li className="p-2 text-sm text-ctp-subtext0">No matches</li>}
+              </>
+            ))}
+            {section("tags", "Tags", (
+              <>
+                {tags.map((l) => (
+                  <li key={l.id}>
+                    <button className="flex w-full items-center gap-2 rounded-md p-2 text-left hover:bg-ctp-surface0" onClick={() => setMenuOpen(false)}>
+                      🏷 {l.title}
+                    </button>
+                  </li>
+                ))}
+                {tags.length === 0 && <li className="p-2 text-sm text-ctp-subtext0">No matches</li>}
+              </>
+            ))}
+          </div>
+          <div className="border-t border-ctp-surface1 p-3 text-center text-xs text-ctp-subtext0">
+            kanban, as it should be · backed by Vikunja
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

@@ -1,0 +1,70 @@
+@import "tailwindcss";
+@import "@catppuccin/tailwindcss/mocha.css";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  color-scheme: dark;
+  --radius: 0.625rem;
+  --background: var(--color-ctp-base);
+  --foreground: var(--color-ctp-text);
+  --card: var(--color-ctp-mantle);
+  --card-foreground: var(--color-ctp-text);
+  --popover: var(--color-ctp-mantle);
+  --popover-foreground: var(--color-ctp-text);
+  --primary: var(--color-ctp-sapphire);
+  --primary-foreground: var(--color-ctp-crust);
+  --secondary: var(--color-ctp-surface0);
+  --secondary-foreground: var(--color-ctp-text);
+  --muted: var(--color-ctp-surface0);
+  --muted-foreground: var(--color-ctp-subtext0);
+  --accent: var(--color-ctp-surface1);
+  --accent-foreground: var(--color-ctp-text);
+  --destructive: var(--color-ctp-red);
+  --border: var(--color-ctp-surface1);
+  --input: var(--color-ctp-surface1);
+  --ring: var(--color-ctp-sapphire);
+}
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-ctp-base text-ctp-text;
+    font-family: "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  kbd {
+    font-size: 0.68em;
+    border: 1px solid currentColor;
+    border-radius: 4px;
+    padding: 0 0.4em;
+    opacity: 0.7;
+    margin-left: 0.4em;
+  }
+}

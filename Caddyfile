@@ -1,0 +1,8 @@
+:80 {
+	root * /srv/public
+	file_server
+
+	handle /api/* {
+		reverse_proxy vikunja:3456
+	}
+}

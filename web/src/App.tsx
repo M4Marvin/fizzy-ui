@@ -1,0 +1,142 @@
+import { useEffect, useState } from "react";
+import { AppProvider, useApp } from "@/lib/store";
+import { api } from "@/lib/api";
+import { queryClient, useMe, useProjects } from "@/lib/queries";
+import { Login } from "@/components/Login";
+import { Shell } from "@/components/Shell";
+import { AddedView, GoldenView, Home } from "@/components/Home";
+import { Board } from "@/components/Board";
+import { CardDialog } from "@/components/CardDialog";
+import { Button } from "@/components/ui/button";
+
+type Route = { name: "home" } | { name: "board"; pid: number } | { name: "assigned" } | { name: "added" } | { name: "golden" };
+
+function parseHash(): Route {
+  const h = location.hash || "#/";
+  const m = h.match(/^#\/board\/(\d+)/);
+  if (m) return { name: "board", pid: +m[1] };
+  if (h.startsWith("#/assigned")) return { name: "assigned" };
+  if (h.startsWith("#/added")) return { name: "added" };
+  if (h.startsWith("#/golden")) return { name: "golden" };
+  return { name: "home" };
+}
+
+function Assigned() {
+  const { data: me } = useMe();
+  const { data: projects } = useProjects();
+  const { openCard } = useApp();
+  const [rows, setRows] = useState<{ id: number; title: string; project: string }[]>([]);
+  useEffect(() => {
+    (async () => {
+      if (!projects) return;
+      const out: typeof rows = [];
+      for (const p of projects) {
+        try {
+          (await api.projectTasks(p.id))
+            .filter((t) => !t.done && (t.assignees || []).some((a) => a.id === me?.id))
+            .forEach((t) => out.push({ id: t.id, title: t.title, project: p.title }));
+        } catch { /* skip */ }
+      }
+      setRows(out);
+    })();
+  }, [projects, me]);
+  return (
+    <div>
+      <h2 className="mb-2 text-ctp-subtext0">Assigned to you</h2>
+      <ul className="grid gap-2">
+        {rows.map((t) => (
+          <li key={t.id}>
+            <button onClick={() => openCard(t.id)} className="block w-full rounded-lg border border-ctp-surface1 bg-ctp-mantle p-2 text-left hover:border-ctp-sapphire">
+              <b>{t.project}</b> — {t.title}
+            </button>
+          </li>
+        ))}
+        {rows.length === 0 && <li className="text-ctp-subtext0">Nothing assigned.</li>}
+      </ul>
+    </div>
+  );
+}
+
+function Inner() {
+  const { openCard, cardId, toastMsg } = useApp();
+  const meQuery = useMe();
+  const [route, setRoute] = useState<Route>(parseHash);
+  const [title, setTitle] = useState("Home");
+
+  useEffect(() => {
+    const onHash = () => {
+      setRoute(parseHash());
+      setTitle("Home");
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
+  useEffect(() => {
+    if (!cardId) return;
+    const onKey = (e: KeyboardEvent) => {
+      const el = document.activeElement as HTMLElement | null;
+      if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+      if (e.key.toLowerCase() === "escape") openCard(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [cardId, openCard]);
+
+  if (meQuery.isLoading) return <p className="p-8 text-ctp-subtext0">Loading…</p>;
+  if (meQuery.isError || !meQuery.data) {
+    return (
+      <Login
+        onDone={() => {
+          queryClient.invalidateQueries({ queryKey: ["me"] });
+          meQuery.refetch();
+        }}
+      />
+    );
+  }
+
+  const goBoard = (pid: number) => {
+    location.hash = `#/board/${pid}`;
+  };
+
+  return (
+    <Shell
+      title={
+        route.name === "board" ? title || "Board"
+        : route.name === "assigned" ? "Assigned"
+        : route.name === "added" ? "Added"
+        : route.name === "golden" ? "Golden" : "Home"
+      }
+      actions={
+        route.name !== "board" ? (
+          <>
+            <Button variant="outline" onClick={() => window.dispatchEvent(new Event("fizzy:add-card"))}>Add a card <kbd>C</kbd></Button>
+            <Button onClick={() => window.dispatchEvent(new Event("fizzy:add-board"))}>Add a board <kbd>B</kbd></Button>
+          </>
+        ) : (
+          <Button variant="outline" onClick={() => window.dispatchEvent(new Event("fizzy:add-card"))}>Add a card <kbd>C</kbd></Button>
+        )
+      }
+    >
+      {route.name === "home" && <Home onBoard={goBoard} />}
+      {route.name === "board" && <Board pid={route.pid} onTitle={setTitle} />}
+      {route.name === "assigned" && <Assigned />}
+      {route.name === "added" && <AddedView />}
+      {route.name === "golden" && <GoldenView />}
+      <CardDialog />
+      {toastMsg && (
+        <div className="fixed bottom-16 left-1/2 z-[100] -translate-x-1/2 rounded-lg bg-ctp-crust px-4 py-2 text-ctp-text shadow-xl">
+          {toastMsg}
+        </div>
+      )}
+    </Shell>
+  );
+}
+
+export default function App() {
+  return (
+    <AppProvider>
+      <Inner />
+    </AppProvider>
+  );
+}

@@ -1,0 +1,8 @@
+# Upstream Fizzy clone used only as a UX reference — not part of this project.
+reference/
+
+# Python caches (dev-proxy.py)
+__pycache__/
+*.pyc
+
+.DS_Store
