@@ -234,7 +234,13 @@ export function Board({ pid, onTitle }: { pid: number; onTitle: (t: string) => v
   const bucketsQ = useBuckets(pid, vid);
   const placedQ = useBucketTasks(pid, vid);
   const allTasksQ = useProjectTasks(pid);
-  const [openId, setOpenId] = useState<string | null>(() => localStorage.getItem(`fizzy-ui-open:${pid}`));
+  const [openId, setOpenId] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(`fizzy-ui-open:${pid}`);
+    } catch {
+      return null;
+    }
+  });
   const [cardOpen, setCardOpen] = useState(false);
   const [cardBucket, setCardBucket] = useState<number | undefined>(undefined);
   const [colDialog, setColDialog] = useState<{ mode: "create" } | { mode: "edit"; bucket: Bucket } | null>(null);
@@ -253,6 +259,12 @@ export function Board({ pid, onTitle }: { pid: number; onTitle: (t: string) => v
   );
 
   useEffect(() => onTitle(project?.title ?? ""), [project, onTitle]);
+
+  // Surface the "no kanban view" error without calling setState during render.
+  const kanbanMissing = kanban.isFetched && !kanban.data && !!project;
+  useEffect(() => {
+    if (kanban.isError || kanbanMissing) toast("No kanban view on this project", "error");
+  }, [kanban.isError, kanbanMissing, toast]);
 
   // Zoom overlay exits with an animation; unmount after the keyframe ends.
   const closeZoom = useCallback(() => {
@@ -318,20 +330,39 @@ export function Board({ pid, onTitle }: { pid: number; onTitle: (t: string) => v
     return [...m.entries()];
   }, [placedQ.data]);
 
-  const matches = (t: Task) => {
-    if (filters.golden && !t.is_favorite) return false;
-    if (filters.mine && !(t.assignees || []).some((a) => a.id === me?.id)) return false;
-    if (filters.labelId && !(t.labels || []).some((l) => l.id === filters.labelId)) return false;
-    const q = filters.text.toLowerCase().trim();
-    if (q && !(t.title + " " + (t.description || "")).toLowerCase().includes(q)) return false;
-    return true;
-  };
+  const boardData = useMemo(() => {
+    const match = (t: Task) => {
+      if (filters.golden && !t.is_favorite) return false;
+      if (filters.mine && !(t.assignees || []).some((a) => a.id === me?.id)) return false;
+      if (filters.labelId && !(t.labels || []).some((l) => l.id === filters.labelId)) return false;
+      const q = filters.text.toLowerCase().trim();
+      if (q && !(t.title + " " + (t.description || "")).toLowerCase().includes(q)) return false;
+      return true;
+    };
+    const sortCards = (list: Task[]) =>
+      [...list].sort((a, b) => {
+        if (!!a.is_favorite !== !!b.is_favorite) return a.is_favorite ? -1 : 1;
+        return +new Date(b.updated) - +new Date(a.updated);
+      });
+    const rawByBucket = new Map<number, Task[]>();
+    (placedQ.data ?? []).forEach((b) => rawByBucket.set(b.id, b.tasks || []));
+    const byBucket = new Map<number, Task[]>();
+    rawByBucket.forEach((list, bid) => byBucket.set(bid, sortCards(list.filter((t) => !t.done && match(t)))));
+    const placedIds = new Set<number>();
+    rawByBucket.forEach((list) => list.forEach((t) => placedIds.add(t.id)));
+    const orphans = (allTasksQ.data ?? []).filter((t) => !t.done && !placedIds.has(t.id) && match(t));
+    const maybeTasks = sortCards([...(byBucket.get(zones.maybe?.id ?? -1) || []), ...orphans]);
+    const seen = new Set<number>();
+    const maybeUnique = maybeTasks.filter((t) => (seen.has(t.id) ? false : (seen.add(t.id), true)));
+    const doneList = sortCards((placedQ.data ?? []).flatMap((b) => b.tasks || []).filter((t) => t.done));
+    return { byBucket, orphans, maybeUnique, doneList };
+  }, [placedQ.data, allTasksQ.data, filters, me, zones.maybe?.id]);
+  const { byBucket, orphans, maybeUnique, doneList } = boardData;
 
   if (!project) return <p>Unknown board.</p>;
   const pname = project.title;
   if (kanban.isLoading || bucketsQ.isLoading || placedQ.isLoading) return <p className="text-ctp-subtext0">Loading…</p>;
   if (kanban.isError || !kanban.data) {
-    toast("No kanban view on this project");
     return <p className="text-ctp-subtext0">No kanban view.</p>;
   }
 
@@ -339,28 +370,14 @@ export function Board({ pid, onTitle }: { pid: number; onTitle: (t: string) => v
   const colorFor = (b: Bucket, zone: string, idx: number) =>
     overrides[b.id] ?? (zone === "notnow" ? NOTNOW_COLOR : zone === "maybe" ? MAYBE_COLOR : PALETTE[idx % PALETTE.length]);
 
-  const rawByBucket = new Map<number, Task[]>();
-  (placedQ.data ?? []).forEach((b) => rawByBucket.set(b.id, b.tasks || []));
-  const sortCards = (list: Task[]) =>
-    [...list].sort((a, b) => {
-      if (!!a.is_favorite !== !!b.is_favorite) return a.is_favorite ? -1 : 1;
-      return +new Date(b.updated) - +new Date(a.updated);
-    });
-  const byBucket = new Map<number, Task[]>();
-  rawByBucket.forEach((list, bid) => byBucket.set(bid, sortCards(list.filter((t) => !t.done && matches(t)))));
-
-  const placedIds = new Set<number>();
-  rawByBucket.forEach((list) => list.forEach((t) => placedIds.add(t.id)));
-  const orphans = (allTasksQ.data ?? []).filter((t) => !t.done && !placedIds.has(t.id) && matches(t));
-  const maybeTasks = sortCards([...(byBucket.get(zones.maybe?.id ?? -1) || []), ...orphans]);
-  const seen = new Set<number>();
-  const maybeUnique = maybeTasks.filter((t) => (seen.has(t.id) ? false : (seen.add(t.id), true)));
-  const doneList = sortCards((placedQ.data ?? []).flatMap((b) => b.tasks || []).filter((t) => t.done));
-
   const setOpen = (id: string | null) => {
     setOpenId(id);
-    if (id) localStorage.setItem(`fizzy-ui-open:${pid}`, id);
-    else localStorage.removeItem(`fizzy-ui-open:${pid}`);
+    try {
+      if (id) localStorage.setItem(`fizzy-ui-open:${pid}`, id);
+      else localStorage.removeItem(`fizzy-ui-open:${pid}`);
+    } catch {
+      /* storage unavailable */
+    }
   };
   const isOpen = (id: string) => id === effectiveOpen;
 
@@ -512,6 +529,7 @@ export function Board({ pid, onTitle }: { pid: number; onTitle: (t: string) => v
               project={pname}
               pid={pid}
               expanded={isOpen("done")}
+              bare
               dropId="done"
               onToggle={() => (isOpen("done") ? setOpen(null) : setOpen("done"))}
               onZoom={() => {}}
@@ -576,13 +594,12 @@ export function ColumnDialog({ pid, viewId, state, onClose }: {
     validators: { onSubmit: columnSchema },
     onSubmit: async ({ value }) => {
       try {
-        if (state?.mode === "create") await muts.create.mutateAsync(value.title.trim());
-        else if (state?.mode === "edit") await muts.update.mutateAsync({ bid: state.bucket.id, patch: { title: value.title.trim() } });
-        if (color && state?.mode === "edit") setBucketColor(state.bucket.id, color);
-        if (color && state?.mode === "create") {
-          const bk = await api.buckets(pid, viewId);
-          const nb = bk.find((b) => b.title === value.title.trim());
-          if (nb) setBucketColor(nb.id, color);
+        if (state?.mode === "create") {
+          const bucket = await muts.create.mutateAsync(value.title.trim());
+          if (color) setBucketColor(bucket.id, color);
+        } else if (state?.mode === "edit") {
+          await muts.update.mutateAsync({ bid: state.bucket.id, patch: { title: value.title.trim() } });
+          if (color) setBucketColor(state.bucket.id, color);
         }
         form.reset();
         onClose();
@@ -651,9 +668,14 @@ export function ColumnDialog({ pid, viewId, state, onClose }: {
                 type="button"
                 variant="destructive"
                 onClick={async () => {
-                  if (!confirm("Delete this column? Its cards move back to unplaced.")) return;
-                  await muts.remove.mutateAsync(state.bucket.id);
-                  onClose();
+                  if (!confirm(`Delete column "${state.bucket.title}"? Its cards leave this column.`)) return;
+                  try {
+                    await muts.remove.mutateAsync(state.bucket.id);
+                    onClose();
+                    toast("Column deleted");
+                  } catch (err) {
+                    toast(err instanceof Error ? err.message : "Delete failed", "error");
+                  }
                 }}
               >
                 Delete
@@ -693,15 +715,17 @@ export function BoardSettingsDialog({ pid, viewId, open, onClose }: { pid: numbe
     if (!confirm(`Move ${stale.length} stale card(s) to Not Now?`)) return;
     setBusy(true);
     try {
-      let buckets = await api.buckets(pid, viewId);
-      let notNow = buckets.find((b) => /not now/i.test(b.title));
-      if (!notNow) notNow = await api.createBucket(pid, viewId, "Not Now");
-      for (const t of stale) {
-        await api.placeTask(pid, viewId, notNow.id, t.id);
-      }
+      const buckets = await api.buckets(pid, viewId);
+      const notNow = buckets.find((b) => /not now/i.test(b.title)) ?? (await api.createBucket(pid, viewId, "Not Now"));
+      const results = await Promise.allSettled(stale.map((t) => api.placeTask(pid, viewId, notNow.id, t.id)));
+      const failed = results.filter((r) => r.status === "rejected").length;
       saveBoardSettings(pid, { postponeDays: days, lastTidy: new Date().toISOString() });
-      toast(`Moved ${stale.length} card(s) to Not Now`);
-      onClose();
+      if (failed > 0) {
+        toast(`${failed} of ${stale.length} cards failed to move`, "error");
+      } else {
+        toast(`Moved ${stale.length} card(s) to Not Now`);
+        onClose();
+      }
     } catch (err) {
       toast(err instanceof Error ? err.message : "Tidy failed", "error");
     } finally {
@@ -716,7 +740,7 @@ export function BoardSettingsDialog({ pid, viewId, open, onClose }: { pid: numbe
           <DialogTitle>Board settings</DialogTitle>
         </DialogHeader>
         <p className="text-sm text-ctp-subtext0">
-          Stale cards fall back to Not Now when nobody updates, comments, or moves them.
+          Cards nobody has touched for a while can be tidied into Not Now on demand.
         </p>
         <div className="flex flex-wrap gap-1.5">
           <Button size="sm" variant={days === null ? "default" : "secondary"} onClick={() => { setDays(null); saveBoardSettings(pid, { postponeDays: null }); }}>
@@ -729,7 +753,7 @@ export function BoardSettingsDialog({ pid, viewId, open, onClose }: { pid: numbe
           ))}
         </div>
         <div className="text-sm text-ctp-subtext0">
-          {days === null ? "Auto-postpone is off." : `${stale.length} card(s) untouched for ${days}+ days.`}
+          {days === null ? "Tidy is off." : `${stale.length} card(s) untouched for ${days}+ days.`}
         </div>
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>Close</Button>
