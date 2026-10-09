@@ -184,8 +184,18 @@ export function Shell({ title, actions, children }: { title: string; actions?: R
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Escape") setSearchOpen(false);
-                  if (e.key === "Enter" && hits[0]) { setSearchOpen(false); openCard(hits[0].id); }
+                  if (e.key === "Escape") {
+                    e.preventDefault();
+                    setSearchOpen(false);
+                  }
+                  if (e.key === "Enter" && hits[0]) {
+                    // Prevent Enter's default click activation: the card dialog
+                    // mounts with focus on its close button while loading, and
+                    // the default action would instantly close it again.
+                    e.preventDefault();
+                    setSearchOpen(false);
+                    openCard(hits[0].id);
+                  }
                 }}
                 placeholder="Search cards…"
                 aria-label="Search cards"

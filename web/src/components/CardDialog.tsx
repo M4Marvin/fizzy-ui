@@ -481,7 +481,10 @@ export function CardDialog() {
                           rows={2}
                           className="bg-ctp-base"
                           onKeyDown={(e) => {
-                            if ((e.ctrlKey || e.metaKey) && e.key === "Enter") commentForm.handleSubmit();
+                            if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+                              e.preventDefault();
+                              commentForm.handleSubmit();
+                            }
                           }}
                         />
                       </div>
