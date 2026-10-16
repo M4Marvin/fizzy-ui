@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { LayoutDashboard, Plus } from "lucide-react";
 import { AppProvider, useApp } from "@/lib/store";
 import { queryClient, useMe, useProjects, useWorkspaceTasks } from "@/lib/queries";
+import { ApiError } from "@/lib/api";
 import { Login } from "@/components/Login";
 import { Shell } from "@/components/Shell";
 import { AddedView, GoldenView, Home } from "@/components/Home";
@@ -67,9 +68,10 @@ function Inner() {
 
   useEffect(() => {
     const onUnauthorized = () => {
-      // The API cleared the token; stop every in-flight request and drop the
-      // cached identity. Invalidating/refetching here would loop: the refetch
-      // would 401 and dispatch this event again.
+      // The API could not renew the session (the refresh cookie is gone or
+      // expired) and cleared the token. Stop every in-flight request and drop
+      // the cached identity. Invalidating/refetching here would loop: the
+      // refetch would 401 and dispatch this event again.
       queryClient.cancelQueries();
       queryClient.setQueryData(["me"], null);
     };
@@ -89,15 +91,25 @@ function Inner() {
   }, [cardId, openCard]);
 
   if (meQuery.isLoading) return <p className="p-8 text-ctp-subtext0">Loading…</p>;
-  if (meQuery.isError || !meQuery.data) {
+  // Only an actual 401 (or the signed-out marker set by the unauthorized
+  // handler) means the session is over. Anything else — offline, a 5xx — must
+  // not be mistaken for "logged out" and throw the user back to the gate. If a
+  // failed background refetch left usable cached data, keep showing the app.
+  const sessionGone =
+    meQuery.data === null || (meQuery.isError && meQuery.error instanceof ApiError && meQuery.error.code === 401);
+  if (!sessionGone && meQuery.isError && !meQuery.data) {
     return (
-      <Login
-        onDone={() => {
-          queryClient.invalidateQueries({ queryKey: ["me"] });
-          meQuery.refetch();
-        }}
-      />
+      <div role="alert" className="mx-auto mt-[15dvh] max-w-md p-6 text-center">
+        <h1 className="mb-2 text-2xl font-extrabold">Can’t reach Fizzy</h1>
+        <p className="mb-4 text-sm text-ctp-subtext0">
+          {meQuery.error instanceof Error ? meQuery.error.message : "The server did not respond."}
+        </p>
+        <Button onClick={() => meQuery.refetch()}>Try again</Button>
+      </div>
     );
+  }
+  if (!meQuery.data) {
+    return <Login onDone={() => queryClient.invalidateQueries({ queryKey: ["me"] })} />;
   }
 
   const goBoard = (pid: number) => {

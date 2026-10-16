@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "@tanstack/react-form";
 import * as z from "zod";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { api, ApiError } from "@/lib/api";
+import { queryClient } from "@/lib/queries";
 
 const loginSchema = z.object({
   username: z.string().min(1, "Username is required."),
@@ -14,6 +15,15 @@ const loginSchema = z.object({
 
 export function Login({ onDone }: { onDone: () => void }) {
   const [submitError, setSubmitError] = useState("");
+
+  // Reaching the gate means the session is over (signed out, or the refresh
+  // cookie is gone). Drop everything cached for it so the next login never
+  // shows a previous session's boards, tags or notifications. The `me` entry
+  // is kept: it is the signed-out marker the app gate reads.
+  useEffect(() => {
+    queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });
+  }, []);
+
   const form = useForm({
     defaultValues: { username: "", password: "", totp: "" },
     validators: { onSubmit: loginSchema },
@@ -113,7 +123,7 @@ export function Login({ onDone }: { onDone: () => void }) {
           )}
         />
       </form>
-      <p className="mt-3 text-xs text-ctp-subtext0">Stay signed in on this device for a year.</p>
+      <p className="mt-3 text-xs text-ctp-subtext0">Stay signed in on this device.</p>
     </div>
   );
 }

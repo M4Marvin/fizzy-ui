@@ -20,6 +20,21 @@ another backend (e.g. a local mock) with `VITE_API_TARGET`:
 VITE_API_TARGET=http://localhost:8788 npm run dev
 ```
 
+## Auth
+
+Vikunja v2 issues **short-lived access JWTs** (`service.jwtttlshort`, 10
+minutes by default) and keeps the session itself in an HttpOnly refresh cookie
+scoped to `/api/v2/user/token/refresh` (30 days for `long_token` logins).
+`lib/api.ts` therefore:
+
+- renews the access token through that cookie on a 401 (single-flight, one
+  refresh for concurrent 401s) and retries the request once, so an expired
+  access token never bounces a signed-in user back to the gate;
+- only treats the session as over when the refresh itself fails, and then
+  clears the token and dispatches `fizzy:unauthorized`;
+- calls `POST /api/v2/logout` on sign-out, destroying the server-side session
+  and clearing the refresh cookie rather than just forgetting the token.
+
 ## Layout
 
 - `src/components/` — screens (Home, Board, CardDialog, Shell, dialogs)

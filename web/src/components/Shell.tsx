@@ -294,7 +294,9 @@ export function Shell({ title, actions, children }: { title: string; actions?: R
               type="button"
               className="cursor-pointer underline underline-offset-2 outline-none transition-colors duration-150 ease-out hover:text-ctp-text focus-visible:ring-2 focus-visible:ring-ring"
               onClick={() => {
-                api.logout();
+                // Kill the server-side session (which also clears the refresh
+                // cookie) and drop the local token; the UI flips immediately.
+                void api.logout();
                 setMenuOpen(false);
                 window.dispatchEvent(new Event("fizzy:unauthorized"));
               }}

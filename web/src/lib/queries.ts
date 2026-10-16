@@ -1,12 +1,17 @@
 import { useMemo } from "react";
 import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type Bucket, type Project, type Task, type TaskComment, type TaskPatch } from "@/lib/api";
+import { api, ApiError, type Bucket, type Project, type Task, type TaskComment, type TaskPatch, type User } from "@/lib/api";
 
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 15_000,
-      retry: 1,
+      // `call` has already renewed an expired access token and retried once;
+      // a 401/403 that gets here is final (and a 401 has signed the user out).
+      retry: (failureCount, error) => {
+        if (error instanceof ApiError && (error.code === 401 || error.code === 403)) return false;
+        return failureCount < 1;
+      },
       refetchOnWindowFocus: true,
       refetchOnReconnect: true,
     },
@@ -27,7 +32,7 @@ export const qk = {
   notifications: ["notifications"] as const,
 };
 
-export const useMe = () => useQuery({ queryKey: qk.me, queryFn: ({ signal }) => api.me(signal) });
+export const useMe = () => useQuery<User | null>({ queryKey: qk.me, queryFn: ({ signal }) => api.me(signal) });
 export const useProjects = () => useQuery({ queryKey: qk.projects, queryFn: ({ signal }) => api.projects(signal) });
 export const useLabels = () => useQuery({ queryKey: qk.labels, queryFn: ({ signal }) => api.labels(signal) });
 export const useViews = (pid: number) =>

@@ -80,6 +80,9 @@ const KEY = "fizzy-ui-token";
 let token = localStorage.getItem(KEY) || "";
 export const getToken = () => token;
 
+/** Bumped on every successful login so logout can tell a new login from a refresh. */
+let loginGeneration = 0;
+
 export class ApiError extends Error {
   code: number;
   constructor(message: string, code: number) {
@@ -88,7 +91,46 @@ export class ApiError extends Error {
   }
 }
 
-async function call<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+function clearToken() {
+  token = "";
+  localStorage.removeItem(KEY);
+}
+
+/**
+ * The v2 API issues short-lived access JWTs (service.jwtttlshort, 10 min by
+ * default) and keeps the actual session in an HttpOnly refresh cookie scoped
+ * to /user/token/refresh. Without exchanging that cookie the app would bounce
+ * the user to the login screen every few minutes. Renew the access token on a
+ * 401 and retry the request once. Single-flight: concurrent 401s share one
+ * refresh, and the server rotates the cookie on every refresh, so parallel
+ * refresh calls would race each other.
+ */
+let refreshInFlight: Promise<boolean> | null = null;
+function refreshAccessToken(): Promise<boolean> {
+  if (!refreshInFlight) {
+    refreshInFlight = fetch(BASE + "/user/token/refresh", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+    })
+      .then(async (res) => {
+        if (!res.ok) return false;
+        const d = (await res.json().catch(() => null)) as { token?: string } | null;
+        if (!d?.token) return false;
+        token = d.token;
+        localStorage.setItem(KEY, token);
+        return true;
+      })
+      .catch(() => false)
+      .finally(() => {
+        refreshInFlight = null;
+      });
+  }
+  return refreshInFlight;
+}
+
+async function call<T>(method: string, path: string, body?: unknown, signal?: AbortSignal, retried = false): Promise<T> {
+  const hadToken = !!token;
   const res = await fetch(BASE + path, {
     method,
     headers: {
@@ -99,14 +141,20 @@ async function call<T>(method: string, path: string, body?: unknown, signal?: Ab
     signal,
   });
   if (res.status === 401) {
-    token = "";
-    localStorage.removeItem(KEY);
+    // An expired access token is the normal case here; only a failed refresh
+    // means the session is actually over.
+    if (!retried && hadToken && path !== "/login" && path !== "/user/token/refresh") {
+      if (await refreshAccessToken()) return call<T>(method, path, body, signal, true);
+    }
+    clearToken();
     window.dispatchEvent(new Event("fizzy:unauthorized"));
     throw new ApiError("unauthorized", 401);
   }
   if (res.status === 204) return null as T;
   const text = await res.text();
-  let data: { message?: string; title?: string } | null = null;
+  // v2 errors carry the human-readable reason in `detail` (the legacy API used
+  // `message`); `title` is only a generic label like "Forbidden".
+  let data: { message?: string; title?: string; detail?: string } | null = null;
   if (text) {
     try {
       data = JSON.parse(text);
@@ -114,7 +162,7 @@ async function call<T>(method: string, path: string, body?: unknown, signal?: Ab
       data = null;
     }
   }
-  if (!res.ok) throw new ApiError(data?.message || data?.title || `HTTP ${res.status}`, res.status);
+  if (!res.ok) throw new ApiError(data?.detail || data?.message || data?.title || `HTTP ${res.status}`, res.status);
   return data as T;
 }
 
@@ -140,10 +188,25 @@ export const api = {
     const d = await call<{ token: string }>("POST", "/login", payload);
     token = d.token;
     localStorage.setItem(KEY, token);
+    loginGeneration++;
   },
-  logout() {
-    token = "";
-    localStorage.removeItem(KEY);
+  /**
+   * Sign out for real: destroy the server-side session (which also clears the
+   * HttpOnly refresh cookie) before dropping the local token. Falls back to a
+   * purely local sign-out when the request cannot be made.
+   */
+  async logout() {
+    const generation = loginGeneration;
+    if (token) {
+      try {
+        await call<unknown>("POST", "/logout", {});
+      } catch {
+        // Offline or already invalid: the local sign-out still stands.
+      }
+    }
+    // A refresh may have replaced the token while the request was in flight —
+    // that is still this session and must be cleared. Only a fresh login wins.
+    if (loginGeneration === generation) clearToken();
   },
   me: (signal?: AbortSignal) => call<User>("GET", "/user", undefined, signal),
   projects: (signal?: AbortSignal) => paged<Project>("/projects", signal),
