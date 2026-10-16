@@ -1,14 +1,14 @@
 # fizzy-ui — Fizzy-style kanban on the Vikunja API
 
-Vanilla-JS single-page app (no build step) that recreates the Fizzy kanban
-experience on top of Vikunja's v2 REST API. Served by Caddy on
-`todo.m4marvin.com`, which reverse-proxies `/api/*` to the Vikunja container.
+Fizzy-style kanban on top of Vikunja's v2 REST API. The React + Vite client in
+`web/` is what is deployed: Caddy on `todo.m4marvin.com` serves its built
+files and reverse-proxies `/api/*` to the Vikunja container.
 
 ## Layout
 
-- `public/` — deployed static files (`index.html`, `app.css`, `js/*.js`)
-- `web/` — React + Vite rewrite of the client (in progress, not yet
-  deployed). `cd web && npm run dev`; see `web/README.md`.
+- `web/` — React + Vite client, the deployed one. `cd web && npm run dev`;
+  see `web/README.md`.
+- `public/` — legacy vanilla-JS client, no longer served; kept for reference.
 - `reference/` — shallow clone of `basecamp/fizzy`, used only as a UX
   reference during development. **Not deployed, not copied.** The CSS/JS here
   is original, clean-room work inspired by Fizzy's behavior.
@@ -35,5 +35,11 @@ experience on top of Vikunja's v2 REST API. Served by Caddy on
 
 ## Deploy
 
-Static files live at `~/apps/fizzy-ui/` on the VPS; Caddy serves them and
-proxies `/api/*` to the `vikunja` container (see `Caddyfile` + compose).
+Caddy serves `~/apps/fizzy-ui/public/` on the VPS (the `fizzy-ui` container)
+and proxies `/api/*` to the `vikunja` container (see `Caddyfile` + compose).
+That directory holds the Vite build output, not this repo's `public/`:
+
+```sh
+cd web && npm run build
+rsync -a --delete dist/ hetzner:'~/apps/fizzy-ui/public/'
+```
