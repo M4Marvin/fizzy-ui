@@ -43,3 +43,7 @@ That directory holds the Vite build output, not this repo's `public/`:
 cd web && npm run build
 rsync -a --delete dist/ hetzner:'~/apps/fizzy-ui/public/'
 ```
+
+`index.html` is served `no-cache`, and the client reloads itself when the
+hashed entry script in the shell changes, so already-open tabs pick up a
+deploy instead of running the old bundle for days.
