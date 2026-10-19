@@ -28,8 +28,9 @@ scoped to `/api/v2/user/token/refresh` (30 days for `long_token` logins).
 `lib/api.ts` therefore:
 
 - renews the access token through that cookie on a 401 (single-flight, one
-  refresh for concurrent 401s) and retries the request once, so an expired
-  access token never bounces a signed-in user back to the gate;
+  refresh for concurrent 401s, serialized across tabs with the Web Locks API)
+  and retries the request once, so an expired access token never bounces a
+  signed-in user back to the gate;
 - only treats the session as over when the refresh itself fails, and then
   clears the token and dispatches `fizzy:unauthorized`;
 - calls `POST /api/v2/logout` on sign-out, destroying the server-side session

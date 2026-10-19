@@ -103,25 +103,31 @@ function clearToken() {
  * the user to the login screen every few minutes. Renew the access token on a
  * 401 and retry the request once. Single-flight: concurrent 401s share one
  * refresh, and the server rotates the cookie on every refresh, so parallel
- * refresh calls would race each other.
+ * refresh calls would race each other. The lock also serializes refreshes
+ * across tabs: two tabs rotating the same cookie would make the loser 401 and
+ * sign the user out.
  */
 let refreshInFlight: Promise<boolean> | null = null;
 function refreshAccessToken(): Promise<boolean> {
   if (!refreshInFlight) {
-    refreshInFlight = fetch(BASE + "/user/token/refresh", {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-    })
-      .then(async (res) => {
+    const refresh = async (): Promise<boolean> => {
+      try {
+        const res = await fetch(BASE + "/user/token/refresh", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+        });
         if (!res.ok) return false;
         const d = (await res.json().catch(() => null)) as { token?: string } | null;
         if (!d?.token) return false;
         token = d.token;
         localStorage.setItem(KEY, token);
         return true;
-      })
-      .catch(() => false)
+      } catch {
+        return false;
+      }
+    };
+    refreshInFlight = (navigator.locks ? navigator.locks.request("fizzy-token-refresh", refresh) : refresh())
       .finally(() => {
         refreshInFlight = null;
       });
