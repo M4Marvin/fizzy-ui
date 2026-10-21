@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "@catppuccin/tailwindcss/mocha.css";
+@import "./typeset.css";
 
 /* Hover effects for devices that actually have a pointer (touch fires false hovers). */
 @custom-variant hover-fine {
@@ -139,6 +140,99 @@
   }
   ::-webkit-scrollbar-thumb:hover {
     background: var(--color-ctp-surface2);
+  }
+}
+
+/* Typeset (shadcn) supplies the prose system; these are the app's compact
+   card preset and the few places where the dialog's tokens differ. */
+@layer components {
+  .typeset {
+    --color-foreground: var(--color-ctp-text);
+    --color-muted-foreground: var(--color-ctp-subtext0);
+    --color-border: var(--color-ctp-surface1);
+    --color-muted: var(--color-ctp-surface0);
+    --color-primary: var(--color-ctp-sapphire);
+    --color-ring: var(--color-ctp-sapphire);
+    --typeset-font-body: inherit;
+    --typeset-font-heading: inherit;
+    --typeset-font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    --typeset-muted: var(--color-ctp-subtext0);
+    --typeset-rule: var(--color-ctp-surface1);
+  }
+
+  .typeset-card {
+    --typeset-size: 0.95rem;
+    --typeset-leading: 1.625;
+    --typeset-flow: 0.55em;
+  }
+
+  .typeset-chat {
+    --typeset-size: 0.875rem;
+    --typeset-leading: 1.55;
+    --typeset-flow: 0.5em;
+  }
+
+  @media (max-width: 48rem) {
+    /* Typeset deliberately bumps type on small screens. This dialog is
+       already narrow; keep the compact card scale instead. */
+    .typeset-card { font-size: 0.9rem; }
+    .typeset-chat { font-size: 0.875rem; }
+  }
+
+  .typeset :where(h3) { font-weight: 800; }
+  .typeset :where(h4) { font-weight: 700; }
+  .typeset :where(h5) { font-weight: 600; }
+  .typeset :where(strong) { font-weight: 700; }
+
+  .typeset :where(a) {
+    color: var(--color-ctp-sapphire);
+    text-decoration-color: color-mix(in srgb, currentColor 50%, transparent);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .typeset :where(a:hover) {
+      color: var(--color-ctp-sky);
+      text-decoration-color: currentColor;
+    }
+  }
+
+  .typeset :where(li.task-list-item > input) {
+    margin-inline-start: -1.3em;
+    margin-inline-end: 0.3em;
+    accent-color: var(--color-ctp-teal);
+  }
+  .typeset :where(ul.contains-task-list) { padding-inline-start: 1.5em; }
+  /* A list containing a task item gets `contains-task-list`; without this,
+     its normal items also lose their bullets. */
+  .typeset :where(ul.contains-task-list > li:not(.task-list-item)) { list-style-type: disc; }
+  .typeset :where(ol.contains-task-list > li:not(.task-list-item)) { list-style-type: decimal; }
+
+  .typeset :where(img) {
+    display: block;
+    max-height: min(40vh, 20rem);
+  }
+
+  .typeset :where(th, td) { padding: 0.4rem 0.5rem; }
+  .typeset :where(thead th) {
+    color: var(--color-ctp-subtext0);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .typeset :where(.typeset-scroll table) {
+    width: 100%;
+    min-width: max-content;
+  }
+
+  .typeset :where(.footnotes) {
+    margin-block-start: var(--typeset-flow);
+    border: 0;
+    padding-block-start: 0;
+  }
+
+  .typeset-alt {
+    color: var(--typeset-muted);
+    font-style: italic;
   }
 }
 

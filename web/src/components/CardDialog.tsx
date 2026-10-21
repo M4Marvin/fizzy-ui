@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
+import { RichOrMarkdown } from "@/components/RichText";
 import { api } from "@/lib/api";
 import { dueChip, flipStep, initials, parseSteps, stripSteps } from "@/lib/format";
 import { GOLD_GRADIENT, GOLD_INK, PALETTE } from "@/lib/palette";
@@ -105,7 +106,7 @@ export function CardDialog() {
     if (!cardId) return;
     const onKey = (e: KeyboardEvent) => {
       const el = document.activeElement as HTMLElement | null;
-      if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.closest("a, [data-md-scroll]"))) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key.toLowerCase();
       if (e.shiftKey) {
@@ -183,6 +184,7 @@ export function CardDialog() {
 
   if (!cardId) return null;
 
+  const body = stripSteps(task?.description || "");
   const steps = parseSteps(task?.description || "");
   const pinned = task ? getPins().some((p) => p.id === task.id) : false;
 
@@ -218,6 +220,26 @@ export function CardDialog() {
     toast(assigned ? "Unassigned" : "Assigned to you");
   }
 
+  function goldenButton(extra = "") {
+    if (!task) return null;
+    return (
+      <Button
+        size="icon"
+        variant="secondary"
+        title="Golden ticket (Shift+G)"
+        aria-label="Golden ticket (Shift+G)"
+        onClick={toggleGolden}
+        className={`h-11 w-11 shrink-0 rounded-2xl max-sm:h-10 max-sm:w-10 ${
+          task.is_favorite
+            ? "border-ctp-peach bg-gradient-to-br from-ctp-yellow via-ctp-peach to-ctp-pink text-ctp-crust shadow-[0_2px_12px_rgba(250,179,135,0.5)]"
+            : ""
+        } ${extra}`}
+      >
+        <Ticket className="h-5 w-5" />
+      </Button>
+    );
+  }
+
   async function moveToBoard(pid: number, bid: number) {
     if (!task) return;
     try {
@@ -247,38 +269,29 @@ export function CardDialog() {
 
   return (
     <Dialog open onOpenChange={(v) => !v && openCard(null)}>
-      <DialogContent className="max-w-3xl overflow-hidden border-ctp-surface1 bg-ctp-mantle p-0">
+      <DialogContent className="max-w-3xl overflow-hidden border-ctp-surface1 bg-ctp-mantle p-0 max-sm:inset-0 max-sm:left-0 max-sm:top-0 max-sm:h-[100dvh] max-sm:max-h-none max-sm:w-screen max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0">
         {!task ? (
           <p className="p-8 text-ctp-subtext0">Loading…</p>
         ) : (
-          <div>
+          <div className="max-sm:flex max-sm:h-full max-sm:flex-col">
             <div
-              className="h-1.5 w-full"
+              className="h-1.5 w-full shrink-0"
               style={{
                 background: task.is_favorite
                   ? GOLD_GRADIENT
                   : `linear-gradient(90deg, transparent, ${accent} 30%, ${accent} 70%, transparent)`,
               }}
             />
-            <div className="grid max-h-[86dvh] grid-cols-[auto_1fr_auto] gap-0 overflow-y-auto">
-            <div className="flex flex-col items-center gap-2 px-3 py-5">
-              <Button
-                size="icon"
-                variant="secondary"
-                title="Golden ticket (Shift+G)"
-                aria-label="Golden ticket (Shift+G)"
-                onClick={toggleGolden}
-                className={`h-11 w-11 rounded-2xl ${task.is_favorite ? "border-ctp-peach bg-gradient-to-br from-ctp-yellow via-ctp-peach to-ctp-pink text-ctp-crust shadow-[0_2px_12px_rgba(250,179,135,0.5)]" : ""}`}
-              >
-                <Ticket className="h-5 w-5" />
-              </Button>
+            <div className="grid max-h-[86dvh] grid-cols-[auto_1fr_auto] gap-0 overflow-y-auto max-sm:flex max-sm:max-h-none max-sm:flex-1 max-sm:flex-col max-sm:overflow-hidden">
+            <div className="flex flex-col items-center gap-2 px-3 py-5 max-sm:hidden">
+              {goldenButton()}
               {task.done && (
                 <span className="rotate-90 text-[0.65rem] font-black uppercase tracking-widest text-ctp-green">
                   Done
                 </span>
               )}
             </div>
-            <div className="min-w-0 py-5 pr-1">
+            <div className="min-w-0 py-5 pr-1 max-sm:order-1 max-sm:min-h-0 max-sm:flex-1 max-sm:overflow-y-auto max-sm:px-3 max-sm:pb-4 max-sm:pt-12">
               <div className="mb-2 flex flex-wrap items-center gap-1.5">
                 <Badge style={{ background: accent, color: GOLD_INK }}>{project?.title}</Badge>
                 {(task.labels || []).map((l) => (
@@ -320,7 +333,7 @@ export function CardDialog() {
                       name="desc"
                       children={(field) => (
                         <Field>
-                          <FieldLabel htmlFor={field.name}>Description (markdown)</FieldLabel>
+                          <FieldLabel htmlFor={field.name}>Description (Markdown)</FieldLabel>
                           <Textarea id={field.name} value={field.state.value} onBlur={field.handleBlur} onChange={(e) => field.handleChange(e.target.value)} rows={6} />
                         </Field>
                       )}
@@ -340,11 +353,15 @@ export function CardDialog() {
                     <editForm.Subscribe selector={(s) => s.isSubmitting} children={(submitting) => <Button disabled={submitting}>Save</Button>} />
                   </div>
                 </form>
-              ) : (
-                <div className="mt-3 rounded-xl border border-ctp-surface1 bg-ctp-base px-4 py-3 text-[0.95rem] leading-relaxed">
-                  <div className="whitespace-pre-wrap">{stripSteps(task.description) || <i className="text-ctp-subtext0">No description yet — hit edit to add context, criteria, or notes.</i>}</div>
+              ) : body ? (
+                <div className="mt-3 rounded-xl border border-ctp-surface1 bg-ctp-base px-3 py-2 sm:px-4 sm:py-3">
+                  <RichOrMarkdown value={body} />
                 </div>
-              )}
+              ) : steps.length === 0 ? (
+                <p className="mt-3 text-[0.95rem] leading-relaxed italic text-ctp-subtext0">
+                  No description yet — press E or use the pencil to add context, criteria, or notes.
+                </p>
+              ) : null}
               {steps.length > 0 && (
                 <div className="mt-4">
                   <div className="mb-1.5 flex items-baseline justify-between">
@@ -385,7 +402,12 @@ export function CardDialog() {
                       variant="secondary"
                       onClick={() => {
                         if (!stepText.trim()) return;
-                        update.mutate({ tid: task.id, patch: { description: (task.description || "") + `\n- [ ] ${stepText.trim()}` } });
+                        const cur = task.description || "";
+                        const eol = cur.includes("\r\n") ? "\r\n" : "\n";
+                        update.mutate({
+                          tid: task.id,
+                          patch: { description: cur ? `${cur}${eol}- [ ] ${stepText.trim()}` : `- [ ] ${stepText.trim()}` },
+                        });
                         setStepText("");
                       }}
                     >
@@ -448,7 +470,7 @@ export function CardDialog() {
                           <span className="font-bold text-ctp-text">{c.author?.name || c.author?.username || "?"}</span>
                           <span className="text-ctp-overlay0">{c.created ? new Date(c.created).toLocaleString() : ""}</span>
                         </div>
-                        <div className="whitespace-pre-wrap text-sm leading-relaxed">{c.comment}</div>
+                        <RichOrMarkdown value={c.comment} className="typeset-chat" />
                       </div>
                     </div>
                   ))}
@@ -476,7 +498,7 @@ export function CardDialog() {
                           value={field.state.value}
                           onBlur={field.handleBlur}
                           onChange={(e) => field.handleChange(e.target.value)}
-                          placeholder="Write a comment… (Ctrl+Enter to post)"
+                          placeholder="Write a comment… (Markdown, Ctrl+Enter to post)"
                           aria-label="Write a comment"
                           rows={2}
                           className="bg-ctp-base"
@@ -536,7 +558,8 @@ export function CardDialog() {
                 </div>
               )}
             </div>
-            <div className="flex flex-col gap-1.5 py-5 pl-1 pr-3">
+            <div className="flex flex-col gap-1.5 py-5 pl-1 pr-3 max-sm:order-2 max-sm:shrink-0 max-sm:flex-row max-sm:gap-1 max-sm:overflow-x-auto max-sm:border-t max-sm:border-ctp-surface1 max-sm:bg-ctp-mantle max-sm:px-3 max-sm:py-2 max-sm:pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+              {goldenButton("hidden max-sm:inline-flex")}
               <RailButton title="Edit (E)" onClick={() => setEditing((v) => !v)} active={editing}>
                 <Pencil className="h-[18px] w-[18px]" />
               </RailButton>
@@ -578,7 +601,7 @@ export function CardDialog() {
               <RailButton title="Tags (T)" active={labelsOpen} onClick={() => setLabelsOpen((v) => !v)}>
                 <Tag className="h-[18px] w-[18px]" />
               </RailButton>
-              <div className="mx-auto my-1 h-px w-6 bg-ctp-surface1" />
+              <div className="mx-auto my-1 h-px w-6 bg-ctp-surface1 max-sm:hidden" />
               <RailButton
                 title="Delete"
                 danger
@@ -627,7 +650,7 @@ function RailButton({ title, onClick, active, activeClass, danger, children }: {
       aria-label={title}
       aria-pressed={active}
       onClick={onClick}
-      className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border outline-none transition-[color,background-color,border-color,transform] duration-150 ease-out active:scale-[0.96] hover-fine:scale-105 focus-visible:ring-2 focus-visible:ring-ring ${
+      className={`flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border outline-none transition-[color,background-color,border-color,transform] duration-150 ease-out active:scale-[0.96] hover-fine:scale-105 focus-visible:ring-2 focus-visible:ring-ring ${
         danger
           ? "border-ctp-surface1 text-ctp-subtext0 hover:border-ctp-red hover:text-ctp-red"
           : active

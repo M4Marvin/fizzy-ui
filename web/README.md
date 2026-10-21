@@ -1,8 +1,8 @@
 # fizzy-ui-web
 
-React + TypeScript + Vite rewrite of the fizzy-ui client (Fizzy-style
-kanban on the Vikunja v2 REST API). The deployed vanilla client lives in
-`../public/`; this app is the in-progress replacement.
+React + TypeScript + Vite client for the Fizzy-style kanban on the Vikunja
+v2 REST API. The deployed client is the Vite build of this app; `../public/`
+is the legacy vanilla client kept for reference.
 
 ## Dev
 
@@ -11,6 +11,7 @@ npm install
 npm run dev      # http://localhost:5173
 npm run build    # tsc -b && vite build
 npm run lint     # oxlint
+npm test         # vitest (SSR + jsdom)
 ```
 
 The dev server proxies `/api/*` to the live Vikunja instance. Point it at
@@ -41,3 +42,20 @@ scoped to `/api/v2/user/token/refresh` (30 days for `long_token` logins).
 - `src/components/` — screens (Home, Board, CardDialog, Shell, dialogs)
 - `src/components/ui/` — small primitives (button, input, dialog, …)
 - `src/lib/` — API client, React Query hooks, app store, formatting
+
+## Markdown
+
+Descriptions and comments render through `react-markdown` + `remark-gfm` +
+`remark-breaks`, styled by the vendored shadcn/typeset stylesheet
+(`src/typeset.css`) with a compact `typeset-card` preset.
+
+- GFM tables, task lists, footnotes, strikethrough and **bare-URL autolinks**
+  work; a single newline is a line break.
+- Raw HTML in markdown is escaped. Descriptions that begin with a block HTML
+  tag (Vikunja's WYSIWYG writes `<p>…`) take a separate DOMPurify path that
+  removes scripts, frames, forms, styles and data: images, hardens links and
+  images, and prefixes user-controlled ids.
+- `- [ ]` lines outside code fences are pulled out of the description and shown
+  in the interactive checklist; fenced `- [ ]` lines stay in the description.
+- Inline HTML inside markdown is shown as text; use fenced code blocks and
+  explicit markdown links.

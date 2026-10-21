@@ -1,4 +1,11 @@
 :80 {
+	# The API token lives in localStorage; keep the page to same-origin scripts
+	# and images so a renderer mistake is not immediately account takeover.
+	header {
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; frame-src 'none'; form-action 'none'"
+		X-Content-Type-Options "nosniff"
+	}
+
 	root * /srv/public
 	file_server
 

@@ -134,7 +134,7 @@ export function AddCardDialog({ open, onOpenChange, projectId, bucketId, onDone 
               children={(field) => (
                 <Field>
                   <FieldLabel htmlFor={field.name}>Details</FieldLabel>
-                  <Textarea id={field.name} value={field.state.value} onBlur={field.handleBlur} onChange={(e) => field.handleChange(e.target.value)} placeholder="Details (markdown, - [ ] steps welcome)" />
+                  <Textarea id={field.name} value={field.state.value} onBlur={field.handleBlur} onChange={(e) => field.handleChange(e.target.value)} placeholder="Details (Markdown — - [ ] steps become a checklist)" />
                 </Field>
               )}
             />
