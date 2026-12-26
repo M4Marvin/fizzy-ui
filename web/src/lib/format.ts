@@ -8,7 +8,12 @@ export function ago(iso: string): string {
 }
 
 export function initials(name: string): string {
-  return (name || "?").trim().split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+  const words = String(name ?? "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length === 0) return "?";
+  return words.map((w) => w[0]).join("").slice(0, 2).toUpperCase();
 }
 
 export interface Step {
@@ -27,6 +32,9 @@ function splitLines(desc: string): { lines: string[]; eol: string } {
   return { lines: src.split(/\r?\n/), eol };
 }
 
+const FENCE_OPEN = /^[ \t]*(`{3,}|~{3,})(.*)$/;
+const FENCE_CLOSE = /^[ \t]*(`{3,}|~{3,})[ \t]*$/;
+
 /**
  * Checklist-looking lines inside fenced code are code, not steps. Without this
  * mask, rendering markdown would strip a `- [ ]` line out of a fence and show
@@ -36,14 +44,21 @@ function fenceMask(lines: string[]): boolean[] {
   const masked = new Array<boolean>(lines.length).fill(false);
   let open: { char: string; size: number } | null = null;
   for (let i = 0; i < lines.length; i++) {
-    const m = lines[i].match(/^ {0,3}(`{3,}|~{3,})/);
+    const line = lines[i];
     if (open) {
       masked[i] = true;
-      if (m && m[1][0] === open.char && m[1].length >= open.size) open = null;
-    } else if (m) {
-      open = { char: m[1][0], size: m[1].length };
-      masked[i] = true;
+      const close = line.match(FENCE_CLOSE);
+      // Closing fence: same char, at least as long, nothing but whitespace
+      // after it — so an info string like ```js cannot close a fence.
+      if (close && close[1][0] === open.char && close[1].length >= open.size) open = null;
+      continue;
     }
+    const m = line.match(FENCE_OPEN);
+    if (!m) continue;
+    // CommonMark: a backtick fence's info string cannot contain a backtick.
+    if (m[1][0] === "`" && m[2].includes("`")) continue;
+    open = { char: m[1][0], size: m[1].length };
+    masked[i] = true;
   }
   return masked;
 }
@@ -83,11 +98,19 @@ export function stepCount(desc: string): { done: number; total: number } {
   return { done: steps.filter((s) => s.done).length, total: steps.length };
 }
 
+/** Local midnight of a date, so day counts follow the calendar, not 24h spans. */
+function startOfLocalDay(d: Date): number {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+}
+
 export function dueChip(due: string): { text: string; cls: string } | null {
-  const t = new Date(due).getTime();
+  const date = new Date(due);
+  const t = date.getTime();
   if (!t || due.startsWith("0001")) return null;
-  const days = Math.ceil((t - Date.now()) / 86400000);
-  const label = new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  // Calendar-day difference: DST days are 23/25h long, and "tomorrow at 00:30"
+  // is less than 24h away but still tomorrow.
+  const days = Math.round((startOfLocalDay(date) - startOfLocalDay(new Date())) / 86400000);
+  const label = date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
   if (days < 0) return { text: `overdue ${label}`, cls: "bg-ctp-red text-ctp-crust" };
   if (days === 0) return { text: "today", cls: "bg-ctp-yellow text-ctp-crust" };
   if (days === 1) return { text: "tomorrow", cls: "bg-ctp-yellow text-ctp-crust" };

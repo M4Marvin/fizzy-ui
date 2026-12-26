@@ -11,14 +11,28 @@ import { Markdown } from "@/components/Markdown";
  */
 const HTML_START = /^\s*<(p|div|ul|ol|li|h[1-6]|blockquote|pre|table|hr|img|figure)\b[^>]*>/i;
 
+// oxlint-disable-next-line react/only-export-components -- shared with tests
 export function looksLikeHtml(value: string): boolean {
   return HTML_START.test(value);
 }
 
 const PURIFY_CONFIG = {
   USE_PROFILES: { html: true },
-  FORBID_TAGS: ["style", "iframe", "form", "base", "object", "embed", "link", "meta"],
-  FORBID_ATTR: ["style"],
+  FORBID_TAGS: [
+    "style",
+    "iframe",
+    "form",
+    "base",
+    "object",
+    "embed",
+    "link",
+    "meta",
+    "input",
+    "button",
+    "select",
+    "textarea",
+  ],
+  FORBID_ATTR: ["style", "class"],
   // Prefix id/name so raw HTML cannot clobber DOM globals. This is the
   // DOMPurify equivalent of rehype-sanitize's clobberPrefix.
   SANITIZE_NAMED_PROPS: true,

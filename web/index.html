@@ -1,11 +1,33 @@
 <!doctype html>
-<html lang="en" class="mocha">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#09090B" id="theme-color" />
+    <script>
+      (function () {
+        var stored = null;
+        try {
+          stored = localStorage.getItem("fizzy-ui-theme");
+        } catch (e) {}
+        var theme =
+          stored === "light"
+            ? "light"
+            : stored === "system"
+              ? window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+                ? "dark"
+                : "light"
+              : "dark";
+        var root = document.documentElement;
+        root.setAttribute("data-theme", theme);
+        root.style.colorScheme = theme;
+        var meta = document.getElementById("theme-color");
+        if (meta) meta.setAttribute("content", theme === "dark" ? "#09090B" : "#F8F8FA");
+      })();
+    </script>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <title>Fizzy — todo.m4marvin.com</title>
+    <title>Slat</title>
   </head>
   <body>
     <div id="root"></div>

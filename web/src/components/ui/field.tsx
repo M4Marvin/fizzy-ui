@@ -2,6 +2,10 @@ import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
+// Ties a FieldError to the input rendered inside the same Field.
+// oxlint-disable-next-line react/only-export-components -- consumed by input.tsx
+export const FieldContext = React.createContext<string | null>(null);
+
 function FieldGroup({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
@@ -52,14 +56,17 @@ function Field({
   orientation = "vertical",
   ...props
 }: React.ComponentProps<"div"> & VariantProps<typeof fieldVariants>) {
+  const errorId = React.useId();
   return (
-    <div
-      role="group"
-      data-slot="field"
-      data-orientation={orientation}
-      className={cn(fieldVariants({ orientation }), className)}
-      {...props}
-    />
+    <FieldContext.Provider value={errorId}>
+      <div
+        role="group"
+        data-slot="field"
+        data-orientation={orientation}
+        className={cn(fieldVariants({ orientation }), className)}
+        {...props}
+      />
+    </FieldContext.Provider>
   );
 }
 
@@ -95,6 +102,8 @@ function FieldDescription({ className, ...props }: React.ComponentProps<"p">) {
 }
 
 function FieldError({ className, errors, children, ...props }: React.ComponentProps<"div"> & { errors?: readonly unknown[] }) {
+  const contextId = React.useContext(FieldContext);
+  const generatedId = React.useId();
   const content =
     children ??
     errors?.map((e, i) =>
@@ -102,7 +111,13 @@ function FieldError({ className, errors, children, ...props }: React.ComponentPr
     );
   if (!content) return null;
   return (
-    <div data-slot="field-error" className={cn("text-sm font-normal text-ctp-red", className)} {...props}>
+    <div
+      id={contextId ?? generatedId}
+      role="alert"
+      data-slot="field-error"
+      className={cn("text-sm font-normal text-ctp-red", className)}
+      {...props}
+    >
       {content}
     </div>
   );

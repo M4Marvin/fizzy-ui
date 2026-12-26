@@ -1,4 +1,4 @@
-import { Component, type ReactNode } from "react";
+import { Component, type ErrorInfo, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 
 interface Props {
@@ -16,12 +16,18 @@ export class ErrorBoundary extends Component<Props, State> {
     return { error };
   }
 
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error("Unhandled render error", error, info.componentStack);
+  }
+
   render() {
     if (this.state.error) {
       return (
         <div role="alert" className="mx-auto mt-[15dvh] max-w-md p-6 text-center">
           <h1 className="mb-2 text-2xl font-extrabold">Something broke</h1>
-          <p className="mb-4 text-sm text-ctp-subtext0">{this.state.error.message}</p>
+          <p className="mb-4 text-sm text-ctp-subtext0">
+            An unexpected error stopped this screen from loading. Reload the app, or try again.
+          </p>
           <div className="flex justify-center gap-2">
             <Button variant="secondary" onClick={() => this.setState({ error: null })}>
               Try again
